@@ -21,12 +21,19 @@ romper, verificar y leer código.
 
 ```bash
 python3 gen_curso.py          # regenera site/
-python3 verificar_sitio.py    # debe terminar con "TODO BIEN"
-open site/index.html
+python3 sincronizar_docs.py   # site/ -> docs/ (lo que GitHub Pages publica)
+python3 verificar_sitio.py    # "TODO BIEN": respuestas, controles, estructura
+python3 revisar_texto.py site # sin palabras partidas ni voseo
+open docs/index.html
 ```
 
-Cambiar el curso = editar `CONTENIDO.py` y re-correr. **Nunca editar `site/*.html`: el
-generador los pisa.**
+Cambiar el curso = editar `CONTENIDO.py` y re-correr. **Nunca editar `docs/*.html` ni
+`site/*.html`: el generador los pisa.**
+
+Ojo: GitHub Pages solo publica desde `/` o `/docs`. El generador escribe en `site/` y la
+carpeta publicada es `docs/`. Si se saltea `sincronizar_docs.py`, el build de Pages da
+"built" y el sitio sigue mostrando el contenido anterior. Ese fallo no se ve en el repo:
+se ve en la URL.
 
 ## Correr el proyecto (starter)
 
