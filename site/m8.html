@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>08 - El examen de salida</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item activo" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 08 · evaluacion final</p>
+  <h1>El examen de salida</h1>
+  <p class="meta">&asymp; 30 min &middot; 5 preguntas</p>
+  <p class="lead">Tres fases como el Specialist de Palantir: planear sin IA, construir con IA y modificar sin IA.</p>
+</header>
+<p>Este examen copia el formato del examen Specialist de Palantir, que a su vez es la mejor idea que ha publicado sobre como certificar a alguien que va a tocar datos de un cliente: tres fases con tiempo, y el uso de las herramientas de IA encendido y apagado en fases distintas. No se aprueba con la IA: se aprueba por haber escrito la prueba que la hace innecesaria para comprobar.</p>
+<div class="tabla-wrap"><table><thead><tr><th>Fase</th><th>Tiempo</th><th>IA permitida</th><th>Que se entrega</th></tr></thead><tbody><tr><td>1 plan</td><td>20 min</td><td>apagada</td><td>el spec: estructura, salida, errores, casos de borde y como se comprueba</td></tr><tr><td>2 construir</td><td>120 min</td><td>encendida</td><td>el codigo y los tests de la fase 1, corriendo</td></tr><tr><td>3 modificar</td><td>40 min</td><td>apagada</td><td>un cambio de requerimiento aplicado, con tests actualizados</td></tr></tbody></table></div>
+<h3 id="el-enunciado">El enunciado</h3>
+<figure class="codeblock"><figcaption><span>Fase 1 — plan, sin IA</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>El cliente entrega dos fuentes de cartas y pide un reporte semanal.
+Las fuentes NO traen la misma informacion: una trae mora en dias, la otra
+la trae en horas.
+
+Entrega, antes de escribir codigo:
+  1. el contrato del registro normalizado (campos y tipos)
+  2. la conversion entre horas y dias, y que pasa con los no informados
+  3. la forma del reporte (columnas, orden, cifras de cierre)
+  4. cinco casos de borde con el resultado esperado de cada uno
+  5. como se comprueba que el reporte cuadra con el detalle
+
+Sin ayuda de IA: se evalúa el criterio, no el tecleo.</code></pre><p class="pie-codigo">Los cinco puntos son el contenido de las clases 1 a 3 aplicado a un caso nuevo.</p></figure>
+<figure class="codeblock"><figcaption><span>Fase 2 — construir, con IA</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code># 120 minutos. Todo lo que quieras de IA, pero al final:
+#   - python transformador.py reporte   -&gt; exit 0
+#   - python transformador.py reporte con un dato malo -&gt; exit 2 y mensaje
+#   - pytest -q                          -&gt; verde
+#   - python mutar.py                    -&gt; 0 sobrevivientes
+# Una compuerta de eval que detenga la salida (exit 3) cuando no cuadra.
+</code></pre><p class="pie-codigo">Se puede dirigir al agente todo lo que quieras. Lo que no se puede es no poder comprobar el resultado.</p></figure>
+<figure class="codeblock"><figcaption><span>Fase 3 — modificar, sin IA</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>El cliente cambia el requerimiento:
+
+  «Ademas de la mora en dias, el reporte debe traer la severidad por tipo de
+   instalacion: SSCC y PMU son criticos en cualquier nivel de mora; PRS y SCADA
+   no. Y las cartas segun su estado: una cerrada deja de contar como atrasada.»
+
+40 minutos, sin IA:
+  1. aplicar el cambio
+  2. actualizar o agregar los tests
+  3. correr el mutador con al menos dos mutaciones nuevas
+  4. dejar constancia de que ninguna cifra anterior del resumen quedo huerfana</code></pre><p class="pie-codigo">La fase 3 mide lo que el curso venia a ensenar: que puedas cambiar el codigo sin perdida.</p></figure>
+<div class="caja caja-ojo"><b>Por que la fase 3 es sin IA</b> Es la unica forma de saber si la fase 2 dejo un sistema del que sos dueño o un sistema del agente que no sabes tocar. Si en la fase 3 no puedes avanzar, usaste al agente para producir algo sin poder mantenerlo.</div>
+<h3 id="como-se-aprueba">Como se aprueba</h3>
+<div class="tabla-wrap"><table><thead><tr><th>Criterio</th><th>Peso</th><th>Rechazo directo</th></tr></thead><tbody><tr><td>Spec completo y comprobable</td><td>20%</td><td>un caso de borde sin resultado esperado</td></tr><tr><td>Reporte corre y cuadra con el detalle</td><td>25%</td><td>resumen y detalle con cifras distintas</td></tr><tr><td>Tests que fallan cuando deben</td><td>25%</td><td>mutacion sobreviviente</td></tr><tr><td>Fase 3 sin IA, con tests actualizados</td><td>20%</td><td>codigo cambiado y prueba sin actualizar</td></tr><tr><td>Informe de una pagina</td><td>10%</td><td>cifras sin el origen</td></tr></tbody></table></div>
+<p>Se aprueba con 70%, pero cualquier 'rechazo directo' anula la nota: no hay compensacion entre haber entregado y haber entregado bien. Es la misma logica de la regla de la casa: la salida real, no su descripcion.</p>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Examen</b></div>
+<p>Se toma en una sola sesion de tres horas, en este orden y con las reglas de cada fase. No hay
+nota numerica que sirva si falta un entregable.</p>
+<p><b>Entregable unico.</b> Una carpeta con el codigo funcionando, los tests, la salida de
+<code>mutar.py</code> y un <code>INFORME.md</code> de una pagina con: sintoma si hubo algun fallo,
+evidencia (los cuatro numeros del pipeline), causas, y la decision de diseno que eligen y por que
+aguanta el proximo archivo distinto.</p>
+<p>En cinco minutos de cierre, y sin abrir el codigo, explican por que el diseno que eligieron
+resiste un cambio de requerimiento sin reescribir todo. Si ese cierre no es convincente, el
+trabajo no esta terminado, por mas que los tests esten verdes.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p>Se verifica corriendo, en este orden: <code>pytest -q</code> verde, <code>python mutar.py</code> sin sobrevivientes, <code>python transformador.py reporte</code> con exit 0 sobre datos buenos y exit 2 sobre datos malos, y el informe con los cuatro numeros del pipeline.</p>
+<p>El cierre de cinco minutos, sin abrir el codigo, no se verifica con nada mas que escucharlo: es la parte que el agente no puede hacer por ti.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m8">
+<div class="preg" data-correcta="0" data-exp="La fase 2 puede producir un sistema que funciona. La fase 3 comprueba si ademas es mantenible por quien lo firmo.">
+<p class="ptexto"><b>1.</b> Por que la fase de modificacion es sin IA?</p>
+<label class="op"><input type="radio" name="m8-1" value="0"><span class="letra">A</span>Para que sea mas dificil y filtre mas gente</label>
+<label class="op"><input type="radio" name="m8-1" value="1"><span class="letra">B</span>Para comprobar que el sistema construido con IA quedo en tus manos y no solo en las del agente</label>
+<label class="op"><input type="radio" name="m8-1" value="2"><span class="letra">C</span>Porque la IA no sabe modificar codigo</label>
+<label class="op"><input type="radio" name="m8-1" value="3"><span class="letra">D</span>Por una regla de Palantir que hay que copiar</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="Es la prueba de que aprendiste el criterio, que es lo que no se puede delegar al agente. Si necesitas abrir el codigo para explicar por que tu diseno aguanta, no lo tienes.">
+<p class="ptexto"><b>2.</b> El cierre de cinco minutos del examen, que mide?</p>
+<label class="op"><input type="radio" name="m8-2" value="0"><span class="letra">A</span>La velocidad de habla</label>
+<label class="op"><input type="radio" name="m8-2" value="1"><span class="letra">B</span>Si puedes explicar el diseno y su comportamiento ante el proximo cambio sin leer el codigo</label>
+<label class="op"><input type="radio" name="m8-2" value="2"><span class="letra">C</span>Si memorizaste la sintaxis</label>
+<label class="op"><input type="radio" name="m8-2" value="3"><span class="letra">D</span>Nada, es un tramite</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="Una mutacion sobreviviente significa que tu verificacion tiene un hueco. El entregable puede estar bien hoy y romperse manana sin que nadie se entere, y eso es lo que el examen raciona.">
+<p class="ptexto"><b>3.</b> Que pasa si entregas todo pero una mutacion sobrevive?</p>
+<label class="op"><input type="radio" name="m8-3" value="0"><span class="letra">A</span>No importa, el codigo funciona</label>
+<label class="op"><input type="radio" name="m8-3" value="1"><span class="letra">B</span>Se suma como punto extra</label>
+<label class="op"><input type="radio" name="m8-3" value="2"><span class="letra">C</span>Baja la nota pero apruebas</label>
+<label class="op"><input type="radio" name="m8-3" value="3"><span class="letra">D</span>Es rechazo directo: hay una regla del negocio que tu suite no comprueba</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Sin IA se ve lo que la IA te estaba aportando: si el criterio faltaba, se nota de inmediato en los casos de borde y en la definicion de la comprobacion.">
+<p class="ptexto"><b>4.</b> En la fase 1, sin IA, que se evalua principalmente?</p>
+<label class="op"><input type="radio" name="m8-4" value="0"><span class="letra">A</span>Que no uses computador</label>
+<label class="op"><input type="radio" name="m8-4" value="1"><span class="letra">B</span>Que escribas rapido</label>
+<label class="op"><input type="radio" name="m8-4" value="2"><span class="letra">C</span>El criterio: el contrato, la conversion, los casos de borde y como se comprueba</label>
+<label class="op"><input type="radio" name="m8-4" value="3"><span class="letra">D</span>La memoria de la sintaxis</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="Un certificado de opcion multiple no prueba que alguien pueda entregar un sistema que no miente. Un exit code, una mutacion muerta y un cuadre de cifras si.">
+<p class="ptexto"><b>5.</b> Que hace que el examen valga mas que un certificado de curso?</p>
+<label class="op"><input type="radio" name="m8-5" value="0"><span class="letra">A</span>Que lo corrige un experto</label>
+<label class="op"><input type="radio" name="m8-5" value="1"><span class="letra">B</span>Que es de un proveedor reconocido</label>
+<label class="op"><input type="radio" name="m8-5" value="2"><span class="letra">C</span>Que es mas largo</label>
+<label class="op"><input type="radio" name="m8-5" value="3"><span class="letra">D</span>Que cada criterio se puede comprobar con una salida real: exit code, mutaciones, cuadre de cifras</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m8">Corregir</button><p class="resultado" data-modulo="m8"></p></div>
+</section>
+<div class="pie-nav"><a href="m7.html">&larr; El proyecto: transformador de cartas</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

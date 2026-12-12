@@ -1,0 +1,4 @@
+cartas: 7
+criticas: 2
+alertas: 1
+sin dato: 2

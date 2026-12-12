@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>06 - Evaluar un resultado de agente</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item activo" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 06 · las cuatro capas</p>
+  <h1>Evaluar un resultado de agente</h1>
+  <p class="meta">&asymp; 15 min &middot; 5 preguntas</p>
+  <p class="lead">Deterministico primero, LLM solo cuando hace falta. Escalares, patrones, reglas de negocio y juicio, con el orden que no se cambia.</p>
+</header>
+<p>Cuando el resultado lo produce un agente, la pregunta 'esta bien?' tiene cuatro niveles, y se prueban en orden estricto. El orden importa porque cada capa cuesta mas que la anterior y una respuesta de la capa 4 nunca tapa un error de la capa 1.</p>
+<div class="tabla-wrap"><table><thead><tr><th>Capa</th><th>Que comprueba</th><th>Costo</th><th>Ejemplo en el proyecto</th></tr></thead><tbody><tr><td>1 deterministica</td><td>escalares por codigo</td><td>gratis</td><td>total de filas, suma de montos, columnas exactas</td></tr><tr><td>2 deterministica</td><td>patrones y formato</td><td>gratis</td><td>todas las cartas empiezan con 'S/E', RUT con guion</td></tr><tr><td>3 deterministica</td><td>reglas del negocio</td><td>gratis</td><td>critico = mora >= 60, leido del YAML</td></tr><tr><td>4 juicio</td><td>calidad de texto libre</td><td>cuesta: modelo o persona</td><td>¿el resumen comunica la urgencia sin alarmismo?</td></tr></tbody></table></div>
+<div class="caja caja-ok"><b>Las tres primeras capas se resuelven sin LLM</b> Si puedes expresar la regla como condicion, es codigo. Usar un modelo para comprobar una suma es caro, lento y no determinista. El LLM solo entra cuando el criterio es de redaccion o de matiz.</div>
+<figure class="codeblock"><figcaption><span>evaluar.py — las tres capas deterministas en una pasada</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>&quot;&quot;&quot;Evalua el resultado del transformador. Solo capas 1 a 3: capa 4 es juicio.&quot;&quot;&quot;
+import re
+from pathlib import Path
+
+import pandas as pd
+
+COLUMNAS = [&quot;carta&quot;, &quot;empresa&quot;, &quot;tipo&quot;, &quot;mora_dias&quot;, &quot;nivel&quot;]
+PATRON_INSTALACION = re.compile(r&quot;^S/E [A-Z0-9 ]+ \d+(\.\d+)?KV$&quot;)
+PATRON_RUT = re.compile(r&quot;^\d{1,2}\.\d{3}\.\d{3}-[\dK]$&quot;)
+
+
+def evaluar(csv: Path, reglas: dict) -&gt; list[str]:
+    errores: list[str] = []
+    df = pd.read_csv(csv, sep=&quot;;&quot;)
+
+    # capa 1: forma y escalares
+    if list(df.columns) != COLUMNAS:
+        errores.append(f&quot;columnas: {list(df.columns)} != {COLUMNAS}&quot;)
+    if df[&quot;carta&quot;].duplicated().any():
+        errores.append(&quot;cartas duplicadas&quot;)
+    if (df[&quot;mora_dias&quot;] &lt; 0).any():
+        errores.append(&quot;mora negativa&quot;)
+
+    # capa 2: patrones
+    for v in df.loc[df[&quot;rut&quot;].notna(), &quot;rut&quot;]:
+        if not PATRON_RUT.match(str(v)):
+            errores.append(f&quot;rut con formato raro: {v!r}&quot;)
+
+    # capa 3: reglas del negocio, desde el YAML
+    mal = df[(df[&quot;mora_dias&quot;] &gt;= reglas[&quot;corte_critico_dias&quot;]) &amp; (df[&quot;nivel&quot;] != &quot;critico&quot;)]
+    if len(mal):
+        errores.append(f&quot;{len(mal)} cartas criticas mal clasificadas&quot;)
+
+    return errores
+</code></pre><p class="pie-codigo">Cada error es una linea de texto con nombre y numero: se puede leer en un log y contar en un CI.</p></figure>
+<h3 id="gate:-la-salida-de-la-evaluacion-detiene-el-proceso">Gate: la salida de la evaluacion detiene el proceso</h3>
+<figure class="codeblock"><figcaption><span>El eval como compuerta, no como informe</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>errores = evaluar(Path(&quot;data/reporte.csv&quot;), reglas)
+if errores:
+    for e in errores:
+        print(f&quot;FALLA: {e}&quot;)
+    raise SystemExit(3)      # 3 = el resultado no cumple el contrato
+print(&quot;OK: el resultado cumple las tres capas&quot;)
+</code></pre><p class="pie-codigo">Un eval que solo imprime se ignora. Uno que devuelve exit code distinto de cero se nota.</p></figure>
+<h3 id="la-capa-4,-y-porque-no-se-automatiza-primero">La capa 4, y porque no se automatiza primero</h3>
+<p>El resumen en prosa que se manda por correo no se puede comprobar con una condicion: 'comunica la urgencia' es juicio. Ahi se usa un modelo como juez con una rúbrica escrita, o una persona, y se acepta que hay variabilidad. Lo que no se hace es usar el juez para lo que se puede medir con codigo.</p>
+<figure class="codeblock"><figcaption><span>Rubrica para el juez (capa 4), y su limite</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>Rubrica, tres criterios binarios:
+  1. Las cifras del resumen coinciden con las del detalle adjunto.
+  2. Nombra las tres empresas con mas cartas abiertas, sin inventar ninguna.
+  3. No afirma causas que no estan en los datos.
+
+Lo que NO se le pide al juez:
+  - sumar. Eso es capa 1, y lo hace codigo.
+  - contar filas. Capa 1 tambien.
+El juez mira forma y tono; las cifras las comprueba el script verificador.</code></pre><p class="pie-codigo">El error caro de esta capa es dejarle al modelo la aritmetica, que es exactamente lo que peor hace.</p></figure>
+<div class="caja caja-info"><b>Que significa 'eval' en el mundo FDE</b> Los postings le piden 'evaluate AI outputs with engineering rigor' a un FDE. No es tener un modelo juez: es tener conjuntos de casos, un criterio escrito y una compuerta que se niega a dejar pasar el resultado que no cumple.</div>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 6 · las tres capas como compuerta</b></div>
+<p>Escriban <code>evaluar.py</code> con las capas 1, 2 y 3 del proyecto, y hagan que
+<code>python transformador.py reporte</code> termine con exit code 3 cuando la evaluacion
+encuentre al menos un error.</p>
+<p>Despues, planten tres errores a proposito en el CSV de salida (una carta duplicada, un RUT sin
+guion, una critica marcada como alerta) y comprueben que la compuerta aborta con exit 3 y los tres
+mensajes. Cada error plantado es un caso de eval.</p>
+<p><b>Sin numeros escritos a mano:</b> el corte de 60 viene de <code>data/reglas.yaml</code>. Si
+aparece un 60 literal en el archivo de evaluacion, movieron el origen del dato.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p><code>echo $?</code> despues de correr el transformador con los errores plantados
+debe dar 3. Con el CSV limpio, 0. Ese par de exit codes es la evidencia de que la compuerta existe.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m6">
+<div class="preg" data-correcta="2" data-exp="Lo determinístico es gratis, explicable y repetible. El juicio entra donde el criterio es de redaccion o matiz, y nunca para reemplazar una regla que cabe en un if.">
+<p class="ptexto"><b>1.</b> Cual es el orden correcto al evaluar un resultado de agente?</p>
+<label class="op"><input type="radio" name="m6-1" value="0"><span class="letra">A</span>Solo juicio humano</label>
+<label class="op"><input type="radio" name="m6-1" value="1"><span class="letra">B</span>Solo escalares</label>
+<label class="op"><input type="radio" name="m6-1" value="2"><span class="letra">C</span>Juez LLM primero, despues reglas</label>
+<label class="op"><input type="radio" name="m6-1" value="3"><span class="letra">D</span>Deterministico (escalares, patrones, reglas) y juicio LLM solo para lo que no se puede expresar como condicion</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Un eval que solo imprime es un informe que se ignora. Sin exit code distinto de cero, un cron o un CI no se entera de nada.">
+<p class="ptexto"><b>2.</b> Un eval imprime &#x27;3 errores encontrados&#x27; pero el proceso termina con exit 0. Que pasa?</p>
+<label class="op"><input type="radio" name="m6-2" value="0"><span class="letra">A</span>El exit code se arregla solo en Linux</label>
+<label class="op"><input type="radio" name="m6-2" value="1"><span class="letra">B</span>Los errores son menores</label>
+<label class="op"><input type="radio" name="m6-2" value="2"><span class="letra">C</span>Nada, el informe queda registrado</label>
+<label class="op"><input type="radio" name="m6-2" value="3"><span class="letra">D</span>El eval no es una compuerta: el proceso que lo llama lo va a dar por exitoso</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="El modelo es competente juzgando redaccion con una rubrica y malo sumando. La aritmetica y los conteos van a la capa deterministica.">
+<p class="ptexto"><b>3.</b> Para que se usa un LLM como juez y para que NO?</p>
+<label class="op"><input type="radio" name="m6-3" value="0"><span class="letra">A</span>Solo para traducir</label>
+<label class="op"><input type="radio" name="m6-3" value="1"><span class="letra">B</span>Solo para generar datos de prueba</label>
+<label class="op"><input type="radio" name="m6-3" value="2"><span class="letra">C</span>Para todo: es mas flexible</label>
+<label class="op"><input type="radio" name="m6-3" value="3"><span class="letra">D</span>Para forma, tono y matiz; nunca para aritmetica ni conteo, que hace peor que el codigo</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="La compuerta obliga a que el resultado pase el criterio antes de salir. Si falla, el proceso no sigue. Es lo que hace que el eval cambie el comportamiento del sistema.">
+<p class="ptexto"><b>4.</b> Que es una compuerta de evaluacion en un pipeline?</p>
+<label class="op"><input type="radio" name="m6-4" value="0"><span class="letra">A</span>Una pantalla de revision manual</label>
+<label class="op"><input type="radio" name="m6-4" value="1"><span class="letra">B</span>Un modelo que corrige el resultado</label>
+<label class="op"><input type="radio" name="m6-4" value="2"><span class="letra">C</span>Un informe que se manda por correo</label>
+<label class="op"><input type="radio" name="m6-4" value="3"><span class="letra">D</span>Una condicion que detiene el proceso cuando el resultado no cumple el criterio</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Una cifra, un solo origen. Con dos copias, el sistema sigue funcionando con el valor viejo y nadie se entera hasta que la clasificacion esta mal en produccion.">
+<p class="ptexto"><b>5.</b> El corte de criticidad esta en el YAML y ademas escrito como 60 en evaluar.py. Que riesgo crea?</p>
+<label class="op"><input type="radio" name="m6-5" value="0"><span class="letra">A</span>Dos origenes para la misma cifra: cuando cambie uno, el otro queda silenciosamente desactualizado</label>
+<label class="op"><input type="radio" name="m6-5" value="1"><span class="letra">B</span>Solo un problema de estilo</label>
+<label class="op"><input type="radio" name="m6-5" value="2"><span class="letra">C</span>Hace el script mas lento</label>
+<label class="op"><input type="radio" name="m6-5" value="3"><span class="letra">D</span>Ninguno, si son iguales</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m6">Corregir</button><p class="resultado" data-modulo="m6"></p></div>
+</section>
+<div class="pie-nav"><a href="m5.html">&larr; Estilo que el agente escribe bien</a><a class="der" href="m7.html">El proyecto: transformador de cartas &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

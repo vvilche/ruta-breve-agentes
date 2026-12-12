@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 - Leer el codigo cuando la prueba no alcanza</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item activo" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 04 · depuracion sin preguntar</p>
+  <h1>Leer el codigo cuando la prueba no alcanza</h1>
+  <p class="meta">&asymp; 16 min &middot; 5 preguntas</p>
+  <p class="lead">print, pdb y errores que mienten. Como encontrar la causa sin volver a pedirle al agente que lo arregle.</p>
+</header>
+<p>Hay un momento en que la prueba no basta: no falla, pero el resultado es raro. Ahi aparece la habilidad que no da ningun tutorial, y que es la razon por la que pedirle al agente que lo arregle a ciegas sale mal: el agente arregla lo que describe el mensaje, no lo que esta pasando.</p>
+<h3 id="el-caso-tipico:-el-total-no-cuadra">El caso tipico: el total no cuadra</h3>
+<p>El detalle tiene siete filas, el resumen dice cinco. La prueba de clasificacion pasa. La prueba de normalizacion pasa. Algo entre las dos se come dos filas, y ahi hay que ir al dato, no al codigo.</p>
+<figure class="codeblock"><figcaption><span>triaje.py — la escalera de depuracion</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>&quot;&quot;&quot;Tres assertions que se corren al principio del pipeline.
+Cada una dice QUE se espera, no que se observa.
+&quot;&quot;&quot;
+from normas import leer_todo
+
+
+filas_crudas = leer_todo(&quot;data/cartas_ejemplo.xlsx&quot;)   # antes de normalizar
+print(f&quot;crudas   : {len(filas_crudas)}&quot;)
+
+validas = []
+for i, f in enumerate(filas_crudas, start=1):
+    try:
+        validas.append(validar_normalizar(f))
+    except FilaInvalida as e:
+        print(f&quot;descartada fila {i}: {e}&quot;)
+
+print(f&quot;validas  : {len(validas)}&quot;)
+assert len(validas) &gt;= 1, &quot;todo descartado: revisar el contrato, no los datos&quot;
+print(f&quot;esperado : {len(filas_crudas) - descartadas_esperadas}&quot;)   # del spec
+</code></pre><p class="pie-codigo">Cada linea imprime un numero con su nombre. La diferencia entre 'crudas' y 'validas' es donde vive el bug.</p></figure>
+<div class="caja caja-ok"><b>El bug casi nunca esta donde duele</b> Si el total no cuadra, no empieces por el total. Empieza por la entrada y baja contando. Los numeros en el camino dicen en que linea se pierden las filas.</div>
+<h3 id="pdb-cuando-print-no-alcanza">pdb cuando print no alcanza</h3>
+<p>Cuando el estado tiene estructuras anidadas, imprimir miente o es ilegible. Ahi se usa el depurador: se para el programa en la linea, se mira una variable, se avanza una instruccion.</p>
+<figure class="codeblock"><figcaption><span>Lo minimo de pdb que hay que saber</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code># poner el punto de parada con el editor, o en el codigo:
+breakpoint()
+
+Comandos (se escriben en la consola donde quedo parado):
+  p cartas[0]      muestra una variable           (print)
+  pp reglas        muestra un dict legible         (pretty print)
+  n                siguiente linea                 (next)
+  s                entrar en la funcion            (step)
+  c                seguir hasta el proximo break   (continue)
+  q                salir del depurador             (quit)
+
+# sin tocar el codigo, desde la terminal:
+python -m pdb transformador.py listar
+</code></pre><p class="pie-codigo">Con saber p, pp, n, s y c se depura el 95% de lo que aparece.</p></figure>
+<h3 id="los-tres-errores-que-mienten">Los tres errores que mienten</h3>
+<div class="tabla-wrap"><table><thead><tr><th>Sintoma</th><th>La causa casi siempre es</th><th>Como se comprueba</th></tr></thead><tbody><tr><td>KeyError en una columna que 'existe'</td><td>espacios o mayusculas en el encabezado real</td><td>imprimir la lista de columnas, no la que crees que hay</td></tr><tr><td>El total cuadra con el detalle, pero el detalle esta mal</td><td>el filtro se aplico dos veces o la conversion de fecha se come filas</td><td>contar eslabones: crudas, validas, clasificadas, escritas</td></tr><tr><td>'funciona en mi maquina'</td><td>ruta relativa, version de libreria o encoding distinto</td><td>correr con la misma ruta desde otro directorio y comparar el conteo</td></tr></tbody></table></div>
+<figure class="codeblock"><figcaption><span>El error mas frecuente de un export chileno</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>import pandas as pd
+
+# La columna se llama literalmente &quot;  Empresa &quot; o &quot;EMPRESA&quot;
+df = pd.read_excel(&quot;data/cartas_ejemplo.xlsx&quot;, sheet_name=&quot;Cartas&quot;)
+print(repr(list(df.columns)))     # SIEMPRE mirar, nunca asumir
+
+df.columns = [c.strip() for c in df.columns]        # espacios
+# y si dos columnas normalizan al mismo nombre, pandas agrega sufijos .1 y .2
+print(repr(list(df.columns)))
+</code></pre><p class="pie-codigo">Imprimir repr() muestra los espacios invisibles que rompen la busqueda de columna.</p></figure>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 4 · encontrar el error con evidencia</b></div>
+<p>El transformador se entrega con un error plantado. Hay que encontrarlo sin preguntar como se arregla:
+la salida debe incluir el error, la linea del codigo, y la evidencia (el numero de cada eslabon).</p>
+<ol>
+  <li>Corran <code>python transformador.py reporte</code> completo y guarden la salida.</li>
+  <li>Bajen por la escalera: crudas, validas, clasificadas, escritas. Anoten los cuatro numeros.</li>
+  <li>Localicen el eslabon donde se pierden o se duplican filas.</li>
+  <li>Usen <code>breakpoint()</code> al menos una vez y documenten que vieron.</li>
+  <li>Escriban el test que habria detectado el error ANTES de arreglarlo. Primero el rojo, despues el arreglo.</li>
+</ol>
+<p><b>Entregable.</b> Un texto de veinte lineas: sintoma, evidencia (los cuatro numeros), causa,
+linea, el test que lo habria detectado, y como se arreglo.</p>
+</div>
+<div class="caja caja-ojo"><b>El orden correcto es test primero, arreglo despues.</b> Si arreglan primero, no pueden demostrar que el test detecta ese error: cualquier test que pase despues sirve. Escrito antes, el rojo es la evidencia.</div>
+<div class="verificar"><b>Como se verifica</b><p>La evidencia del ejercicio 4 no es el arreglo: son los cuatro numeros. Crudas, validas, clasificadas, escritas. Si no puedes mostrar en que eslabon cambia el conteo, no encontraste la causa; corregiste el sintoma.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m4">
+<div class="preg" data-correcta="0" data-exp="El numero que duele no es el que informa. Contar cada eslabon dice en que linea se pierden las filas, y eso es la causa, no el sintoma.">
+<p class="ptexto"><b>1.</b> El resumen dice 5 y el detalle tiene 7 filas. Por donde se empieza?</p>
+<label class="op"><input type="radio" name="m4-1" value="0"><span class="letra">A</span>Por el resumen, es lo que ve el cliente</label>
+<label class="op"><input type="radio" name="m4-1" value="1"><span class="letra">B</span>Por la entrada: contar crudas y bajando, hasta ver en que eslabon se pierden filas</label>
+<label class="op"><input type="radio" name="m4-1" value="2"><span class="letra">C</span>Por reescribir el resumen desde cero</label>
+<label class="op"><input type="radio" name="m4-1" value="3"><span class="letra">D</span>Por preguntarle al agente que cambio</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="pdb es para cuando imprimir es ilegible o hay que avanzar paso a paso. No corrige nada y no reemplaza a las pruebas.">
+<p class="ptexto"><b>2.</b> Para que sirve pdb frente a print?</p>
+<label class="op"><input type="radio" name="m4-2" value="0"><span class="letra">A</span>Es mas rapido de escribir</label>
+<label class="op"><input type="radio" name="m4-2" value="1"><span class="letra">B</span>Permite detenerse en una linea y mirar estructuras anidadas sin ensuciar el codigo con prints</label>
+<label class="op"><input type="radio" name="m4-2" value="2"><span class="letra">C</span>Corrige el error automaticamente</label>
+<label class="op"><input type="radio" name="m4-2" value="3"><span class="letra">D</span>Reemplaza a las pruebas</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="En exports reales la columna suele llamarse con espacios o en mayusculas distintas. repr() muestra lo invisible; leer el nombre que uno cree es lo que falla.">
+<p class="ptexto"><b>3.</b> Un KeyError en una columna que &#x27;si existe&#x27;. Que es lo primero que se imprime?</p>
+<label class="op"><input type="radio" name="m4-3" value="0"><span class="letra">A</span>La version de pandas</label>
+<label class="op"><input type="radio" name="m4-3" value="1"><span class="letra">B</span>El numero de filas</label>
+<label class="op"><input type="radio" name="m4-3" value="2"><span class="letra">C</span>El contenido de la tabla</label>
+<label class="op"><input type="radio" name="m4-3" value="3"><span class="letra">D</span>La lista real de columnas con repr(), para ver espacios y mayusculas</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Escrito despues, el test no demostro que sabia fallar con el error. Escrito antes, el rojo es la evidencia de que detecto justo ese problema.">
+<p class="ptexto"><b>4.</b> Por que se escribe el test antes de arreglar el error?</p>
+<label class="op"><input type="radio" name="m4-4" value="0"><span class="letra">A</span>Para que no haya que volver a correr nada</label>
+<label class="op"><input type="radio" name="m4-4" value="1"><span class="letra">B</span>Para que el arreglo sea mas rapido</label>
+<label class="op"><input type="radio" name="m4-4" value="2"><span class="letra">C</span>Porque pasado el arreglo, cualquier test que pase se considera prueba, y no lo es</label>
+<label class="op"><input type="radio" name="m4-4" value="3"><span class="letra">D</span>Porque pytest lo exige para registrar el fallo</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="La prueba mide lo que declaraste, no lo que no se te ocurrio. Cuando el resultado es raro y el test pasa, lo que falta es una regla en la prueba, y despues el conteo del pipeline.">
+<p class="ptexto"><b>5.</b> Que sigue cuando una prueba no falla pero el resultado es sospechoso?</p>
+<label class="op"><input type="radio" name="m4-5" value="0"><span class="letra">A</span>Reescribir la prueba para que falle</label>
+<label class="op"><input type="radio" name="m4-5" value="1"><span class="letra">B</span>Pedirle al agente que lo revise</label>
+<label class="op"><input type="radio" name="m4-5" value="2"><span class="letra">C</span>Aceptar el resultado: el test dice que esta bien</label>
+<label class="op"><input type="radio" name="m4-5" value="3"><span class="letra">D</span>Localizar el eslabon con conteos y, si no alcanza, usar el depurador</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m4">Corregir</button><p class="resultado" data-modulo="m4"></p></div>
+</section>
+<div class="pie-nav"><a href="m3.html">&larr; Romper a proposito</a><a class="der" href="m5.html">Estilo que el agente escribe bien &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

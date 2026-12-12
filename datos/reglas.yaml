@@ -1,0 +1,16 @@
+corte_alerta_dias: 30
+corte_critico_dias: 60
+tipos_validos:
+- PRS
+- SSCC
+- PMU
+- SCADA
+estados_validos:
+- Cerrada
+- Abierta
+- En proceso
+criticidad_tipo:
+  SSCC: 3
+  PMU: 3
+  PRS: 2
+  SCADA: 1
