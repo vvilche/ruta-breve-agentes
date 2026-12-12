@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 - Romper a proposito</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item activo" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 03 · pruebas y mutaciones</p>
+  <h1>Romper a proposito</h1>
+  <p class="meta">&asymp; 18 min &middot; 5 preguntas</p>
+  <p class="lead">Como se escribe una prueba que falla de verdad, y como se comprueba que la prueba no es decorativa: mutaciones.</p>
+</header>
+<p>Una prueba que nunca fallo no es una prueba: es un adorno. Lo que hay que construir no es una prueba que pase, sino una que se ponga roja cuando el codigo esta mal. Esa es la unica propiedad que sirve, y no se consigue leyendo codigo: se consigue rompiendo el codigo a proposito.</p>
+<h3 id="el-test-minimo">El test minimo</h3>
+<figure class="codeblock"><figcaption><span>test_clasificar.py — con pytest</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>from clasificar import clasificar
+
+
+def test_critico_en_el_corte_exacto():
+    assert clasificar(60) == &quot;critico&quot;
+
+
+def test_alerta_justo_bajo_el_corte():
+    assert clasificar(59) == &quot;alerta&quot;
+
+
+def test_cero_es_ok():
+    assert clasificar(0) == &quot;ok&quot;
+
+
+def test_mora_desconocida_no_revienta():
+    assert clasificar(None) == &quot;sin dato&quot;
+</code></pre><p class="pie-codigo">Cuatro tests. Los bordes 59 y 60 son los que separan una regla bien implementada de una aproximada.</p></figure>
+<div class="caja caja-ok"><b>Los casos de borde antes que el caso feliz</b> Un test con 45 dias que da alerta pasa igual con un > en vez de >=. Es el de 60 el que distingue. Escriban siempre el valor del corte y el del corte menos uno.</div>
+<h3 id="la-prueba-no-es-del-codigo:-es-del-contrato">La prueba no es del codigo: es del contrato</h3>
+<p>Si la prueba esta escrita contra un detalle interno (el nombre de una variable, el orden de un diccionario), cambia el codigo y la prueba se vuelve a escribir, y ahi dejo de servir. Escriban la prueba contra la interfaz: que entra, que sale, que excepcion.</p>
+<figure class="codeblock"><figcaption><span>La prueba de la clase que si sirve</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>import pytest
+from contrato import Carta, FilaInvalida
+from normas import normalizar_fila
+
+
+FILA_SIN_EMPRESA = {&quot;carta&quot;: 1171, &quot;empresa&quot;: &quot;&quot;, &quot;rut&quot;: &quot;12.345.678-9&quot;,
+                    &quot;tipo&quot;: &quot;PRS&quot;, &quot;mora&quot;: 5, &quot;estado&quot;: &quot;Abierta&quot;}
+
+
+def test_fila_sin_empresa_aborta_y_no_sigue():
+    with pytest.raises(FilaInvalida, match=&quot;1171.*empresa&quot;):
+        normalizar_fila(FILA_SIN_EMPRESA)
+
+
+def test_mora_vacia_es_cero_y_queda_declarado():
+    fila = dict(FILA_SIN_EMPRESA, empresa=&quot;TRANSMEL S.A.&quot;, mora=None)
+    c = normalizar_fila(fila)
+    assert c.mora_dias == 0
+</code></pre><p class="pie-codigo">La prueba no depende de como esta implementado normalizar_fila, solo de lo que promete.</p></figure>
+<h3 id="mutar:-comprobar-que-la-prueba-sirve">Mutar: comprobar que la prueba sirve</h3>
+<p>Consiste en romper el codigo a proposito y ver si la prueba se entera. Si cambias <code>>=</code> por <code>></code> y la prueba sigue verde, la prueba no medía el corte. Es barato de hacer a mano y es la diferencia entre una suite que informa y una que tranquiliza en falso.</p>
+<figure class="codeblock"><figcaption><span>mutar.py — romper y deshacer, sin dependencias</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>&quot;&quot;&quot;Aplica una mutacion al codigo, corre los tests, restaura el original.&quot;&quot;&quot;
+import shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+
+MUTACIONES = [
+    (&quot;clasificar.py&quot;, &quot;mora_dias &gt;= 60&quot;, &quot;mora_dias &gt; 60&quot;, &quot;corte critico&quot;),
+    (&quot;clasificar.py&quot;, &quot;mora_dias &gt;= 30&quot;, &quot;mora_dias &gt; 30&quot;, &quot;corte alerta&quot;),
+    (&quot;clasificar.py&quot;, &quot;return \&quot;sin dato\&quot;&quot;, &quot;return \&quot;ok\&quot;&quot;, &quot;mora desconocida&quot;),
+    (&quot;normas.py&quot;, &quot;if not fila[\&quot;empresa\&quot;].strip():&quot;, &quot;if False:&quot;, &quot;empresa vacia&quot;),
+]
+
+
+def aplicar(archivo: Path, viejo: str, nuevo: str) -&gt; bool:
+    txt = archivo.read_text(encoding=&quot;utf-8&quot;)
+    if viejo not in txt:
+        print(f&quot;  !! no encontre {viejo!r} en {archivo.name}&quot;)
+        return False
+    archivo.write_text(txt.replace(viejo, nuevo, 1), encoding=&quot;utf-8&quot;)
+    return True
+
+
+def main() -&gt; int:
+    sobrevivientes = 0
+    for archivo, viejo, nuevo, etiqueta in MUTACIONES:
+        ruta = Path(archivo)
+        original = ruta.read_text(encoding=&quot;utf-8&quot;)
+        try:
+            if not aplicar(ruta, viejo, nuevo):
+                sobrevivientes += 1
+                continue
+            r = subprocess.run([sys.executable, &quot;-m&quot;, &quot;pytest&quot;, &quot;-q&quot;],
+                               capture_output=True, text=True)
+        finally:
+            ruta.write_text(original, encoding=&quot;utf-8&quot;)   # deshacer SIEMPRE
+        estado = &quot;detectada&quot; if r.returncode != 0 else &quot;SOBREVIVIO&quot;
+        if r.returncode == 0:
+            sobrevivientes += 1
+        print(f&quot;{etiqueta:22s} -&gt; {estado}&quot;)
+    print(f&quot;\nmutaciones que sobrevivieron: {sobrevivientes}&quot;)
+    return 1 if sobrevivientes else 0
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main())
+</code></pre><p class="pie-codigo">El finally que restaura el archivo es lo que evita dejar el codigo roto si una mutacion revienta a mitad.</p></figure>
+<div class="salida"><b>Salida esperada</b><pre>corte critico            -&gt; detectada
+corte alerta             -&gt; detectada
+mora desconocida         -&gt; detectada
+empresa vacia            -&gt; detectada
+
+mutaciones que sobrevivieron: 0</pre></div>
+<div class="caja caja-ojo"><b>Una mutacion que sobrevive no es un bug del mutador</b> Significa exactamente lo que dice: hay una regla del negocio que tu suite no comprueba. Cada sobreviviente es un test que falta.</div>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 3 · hacer que cuatro mutaciones mueran</b></div>
+<p>Implementen <code>clasificar.py</code> y <code>normas.py</code> del proyecto, con este
+contrato: <code>clasificar(mora: int | None) -> str</code> devuelve <code>critico</code>,
+<code>alerta</code>, <code>ok</code> o <code>sin dato</code>, con cortes 60 y 30 leidos del
+YAML que esta en <code>data/reglas.yaml</code>.</p>
+<p>Despues corran <code>python mutar.py</code> y ajusten sus tests hasta que el resultado sea
+<code>mutaciones que sobrevivieron: 0</code>.</p>
+<p><b>Prohibido</b> cambiar el mutador para que pase. Si una mutacion sobrevive, el problema es
+la suite, no el mutador. Y ojo con el pitfall del mutador: si dice <code>no encontre ...</code>,
+el ancla de la mutacion esta mal escrita, no estas comprobando nada, y cuenta como sobreviviente.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p>La prueba de que este paso esta hecho no es el verde: es el rojo. Corran <code>pytest -q</code>
+con las cuatro mutaciones aplicadas a mano, una por vez, y capturen el rojo de cada una. Cuatro capturas
+de fallo valen mas que un resumen diciendo que los tests pasan.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m3">
+<div class="preg" data-correcta="3" data-exp="Sobrevivir = el codigo se rompio y los tests siguen verdes. El bug esta en la suite que no mira esa regla, no en el codigo.">
+<p class="ptexto"><b>1.</b> Que significa que una mutacion &#x27;sobreviva&#x27;?</p>
+<label class="op"><input type="radio" name="m3-1" value="0"><span class="letra">A</span>Que la suite de tests no comprueba esa regla del negocio</label>
+<label class="op"><input type="radio" name="m3-1" value="1"><span class="letra">B</span>Que el codigo mutado sigue cumpliendo el contrato</label>
+<label class="op"><input type="radio" name="m3-1" value="2"><span class="letra">C</span>Que hay que reescribir todo el proyecto</label>
+<label class="op"><input type="radio" name="m3-1" value="3"><span class="letra">D</span>Que el mutador tiene un bug</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="Solo el borde inferior distingue &lt;code&gt;&gt;= 60&lt;/code&gt; de &lt;code&gt;&gt; 60&lt;/code&gt;. Valores lejanos al corte pasan igual con cualquiera de las dos implementaciones.">
+<p class="ptexto"><b>2.</b> Que par de valores comprueba mejor una regla de corte en 60?</p>
+<label class="op"><input type="radio" name="m3-2" value="0"><span class="letra">A</span>59 y 60</label>
+<label class="op"><input type="radio" name="m3-2" value="1"><span class="letra">B</span>0 y 200</label>
+<label class="op"><input type="radio" name="m3-2" value="2"><span class="letra">C</span>30 y 60</label>
+<label class="op"><input type="radio" name="m3-2" value="3"><span class="letra">D</span>45 y 90</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="Una prueba atada a un detalle de implementacion se rompe cuando el codigo mejora y deja de informar sobre el contrato. Su valor es medir la promesa, no la forma.">
+<p class="ptexto"><b>3.</b> Por que la prueba debe escribirse contra la interfaz y no contra el detalle interno?</p>
+<label class="op"><input type="radio" name="m3-3" value="0"><span class="letra">A</span>Porque los nombres internos cambian menos</label>
+<label class="op"><input type="radio" name="m3-3" value="1"><span class="letra">B</span>Porque es mas corta</label>
+<label class="op"><input type="radio" name="m3-3" value="2"><span class="letra">C</span>Porque asi sobrevive a los cambios de implementacion y sigue midiendo el contrato</label>
+<label class="op"><input type="radio" name="m3-3" value="3"><span class="letra">D</span>Porque pytest no permite otra cosa</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="Es el fallo mas peligroso del mutador: si la ancla esta mal, no muta nada, los tests pasan y parece que todo esta bien. Hay que reportarlo como sobreviviente.">
+<p class="ptexto"><b>4.</b> Que debe hacer el mutador si no encuentra la cadena a reemplazar?</p>
+<label class="op"><input type="radio" name="m3-4" value="0"><span class="letra">A</span>Ignorarlo y seguir en verde</label>
+<label class="op"><input type="radio" name="m3-4" value="1"><span class="letra">B</span>Reportarlo como mutacion no aplicada y contar la como sobreviviente</label>
+<label class="op"><input type="radio" name="m3-4" value="2"><span class="letra">C</span>Reescribir el archivo completo</label>
+<label class="op"><input type="radio" name="m3-4" value="3"><span class="letra">D</span>Lanzar una excepcion y salir</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="Un test que nunca fallo no probó que sepa fallar. La evidencia de que una prueba sirve es haberla visto roja con el codigo roto.">
+<p class="ptexto"><b>5.</b> Cuanto vale una suite de 40 tests que nunca se vio en rojo?</p>
+<label class="op"><input type="radio" name="m3-5" value="0"><span class="letra">A</span>No se puede saber</label>
+<label class="op"><input type="radio" name="m3-5" value="1"><span class="letra">B</span>Mucho, mide mucho</label>
+<label class="op"><input type="radio" name="m3-5" value="2"><span class="letra">C</span>Lo mismo que una de 4 que si se vio fallar</label>
+<label class="op"><input type="radio" name="m3-5" value="3"><span class="letra">D</span>Poco: no hay evidencia de que pueda detectar un error</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m3">Corregir</button><p class="resultado" data-modulo="m3"></p></div>
+</section>
+<div class="pie-nav"><a href="m2.html">&larr; Un spec que se puede verificar</a><a class="der" href="m4.html">Leer el codigo cuando la prueba no alcanza &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

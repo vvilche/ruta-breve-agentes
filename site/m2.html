@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 - Un spec que se puede verificar</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item activo" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 02 · el contrato</p>
+  <h1>Un spec que se puede verificar</h1>
+  <p class="meta">&asymp; 16 min &middot; 5 preguntas</p>
+  <p class="lead">Entrada, salida, errores y criterio de aceptacion, ya como codigo: el tipo como contrato y la verificacion como funcion.</p>
+</header>
+<p>Un spec no es una descripcion en prosa. Es un objeto que el codigo puede comprobar. En Python, la forma mas barata de escribirlo es una funcion de validacion y un tipo de datos con nombre.</p>
+<h3 id="el-type-hint-no-es-decoracion">El type hint no es decoracion</h3>
+<p>Un type hint dice que forma tiene un dato y sirve para dos cosas: el editor te avisa antes de ejecutar, y el agente escribe mejor cuando el contrato esta en el codigo. Un agente que ve <code>def clasificar(mora_dias: int | None) -> str</code> ya sabe que el vacio es un caso a resolver y no un detalle.</p>
+<figure class="codeblock"><figcaption><span>El contrato primero</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>&quot;&quot;&quot;contrato.py — el spec del transformador, en codigo.
+
+Nada de este archivo lee datos: solo declara que es valido.
+&quot;&quot;&quot;
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Carta:
+    numero: int
+    empresa: str
+    rut: str
+    tipo: str          # uno de: PRS, SSCC, PMU, SCADA
+    mora_dias: int     # 0 si la fuente no trae el dato
+    estado: str
+
+
+class FilaInvalida(ValueError):
+    &quot;&quot;&quot;La fuente trae una fila que no se puede normalizar.&quot;&quot;&quot;
+
+
+def validar(c: Carta) -&gt; None:
+    &quot;&quot;&quot;Levanta FilaInvalida si la carta no cumple el contrato.&quot;&quot;&quot;
+    if not c.empresa.strip():
+        raise FilaInvalida(f&quot;carta {c.numero}: empresa vacia&quot;)
+    if c.tipo not in {&quot;PRS&quot;, &quot;SSCC&quot;, &quot;PMU&quot;, &quot;SCADA&quot;}:
+        raise FilaInvalida(f&quot;carta {c.numero}: tipo desconocido {c.tipo!r}&quot;)
+    if c.mora_dias &lt; 0:
+        raise FilaInvalida(f&quot;carta {c.numero}: mora negativa&quot;)
+</code></pre><p class="pie-codigo">El contrato son tres cosas: una estructura, los valores permitidos y la excepcion con nombre.</p></figure>
+<div class="caja caja-ok"><b>Una excepcion propia con nombre, no ValueError generico</b> El nombre dice quien falla. Un <code>FilaInvalida</code> se puede capturar y reportar; un <code>Exception</code> cualquiera se pierde entre errores de Python.</div>
+<h3 id="la-verificacion,-como-funcion">La verificacion, como funcion</h3>
+<p>La segunda pieza del spec es la funcion que dice si el resultado esta bien. No es un test todavia: es una funcion del codigo, que el test va a llamar.</p>
+<figure class="codeblock"><figcaption><span>verificar.py — el criterio de aceptacion escrito una vez</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>&quot;&quot;&quot;verificar.py — como sabemos que el resultado esta bien.&quot;&quot;&quot;
+from contrato import Carta, validar
+
+
+def verificar_salida(cartas: list[Carta], reglas: dict) -&gt; list[str]:
+    &quot;&quot;&quot;Devuelve la lista de problemas. Lista vacia = salida aceptable.&quot;&quot;&quot;
+    problemas: list[str] = []
+
+    # 1. toda carta cumple el contrato
+    for c in cartas:
+        try:
+            validar(c)
+        except FilaInvalida as e:
+            problemas.append(f&quot;contrato: {e}&quot;)
+
+    # 2. no hay cartas duplicadas
+    numeros = [c.numero for c in cartas]
+    repetidos = {n for n in numeros if numeros.count(n) &gt; 1}
+    if repetidos:
+        problemas.append(f&quot;numeros repetidos: {sorted(repetidos)}&quot;)
+
+    # 3. los campos permitidos vienen del YAML, no escritos a mano
+    for c in cartas:
+        if c.tipo not in reglas[&quot;tipos_validos&quot;]:
+            problemas.append(f&quot;tipo fuera de reglas: {c.tipo}&quot;)
+
+    return problemas
+</code></pre><p class="pie-codigo">No conoce ninguna regla de negocio propia: todas entran por el diccionario.</p></figure>
+<h3 id="especificar-el-fracaso,-no-solo-el-exito">Especificar el fracaso, no solo el exito</h3>
+<p>Un spec sin comportamiento ante el error es medio spec. Tienen que quedar escritas tres cosas: que excepcion, con que mensaje, y con que exit code termina el programa. La ultima es la que mira un cron job o un CI, y la que evita que un fallo pase como exito.</p>
+<figure class="codeblock"><figcaption><span>El error tambien es parte del contrato</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>import sys
+
+def main() -&gt; int:
+    try:
+        cartas = leer_todo(&quot;data/cartas_ejemplo.xlsx&quot;)
+    except FilaInvalida as e:
+        print(f&quot;error: {e}&quot;, file=sys.stderr)
+        return 2                       # 2 = datos malos, distinto de 1 = crash
+    escribir_csv(cartas, &quot;data/cartas_norm.csv&quot;)
+    print(f&quot;ok: {len(cartas)} cartas&quot;)
+    return 0
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main())
+</code></pre><p class="pie-codigo">Salir con 2 cuando los datos estan mal y con 1 cuando el codigo revienta permite automatizar sin adivinar.</p></figure>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 2 · escribir el contrato del proyecto</b></div>
+<p>Escriban <code>contrato.py</code> y <code>verificar.py</code> del proyecto del curso, con la
+estructura <code>Carta</code>, la excepcion <code>FilaInvalida</code> y una funcion
+<code>verificar_salida</code> con al menos tres reglas.</p>
+<p>Regla dura: <code>contrato.py</code> no puede leer archivos. Si tiene un <code>open</code> o un
+<code>read_excel</code>, el contrato esta mezclado con la carga y hay que separarlo.</p>
+<p><b>Trampa.</b> La fuente del ejercicio trae una fila con la empresa en blanco y otra con el
+numero de carta repetido. Si su <code>verificar_salida</code> no reporta las dos, no esta
+verificando, esta pasando.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p>Correr <code>python -c &quot;import contrato&quot;</code> no basta. La prueba de que el contrato
+sirve es que <code>verificar_salida</code> devuelva una lista NO vacia con los datos malos incluidos a
+proposito, y vacia con los datos buenos. Eso se hace en la clase 4.</p></div>
+<div class="caja caja-info"><b>El prompt es el spec, y el spec es el prompt.</b> Una vez que tienen <code>contrato.py</code> y <code>verificar.py</code>, el agente trabaja contra un contrato en el codigo. Ya no hay que repetirle reglas en el chat y ya no puede cambiar el criterio sin que salte una prueba.</div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m2">
+<div class="preg" data-correcta="2" data-exp="Un &lt;code&gt;int | None&lt;/code&gt; obliga a decidir que pasa con el None. Sin esa marca, el agente elige por ti y no lo dice.">
+<p class="ptexto"><b>1.</b> Para que sirve de verdad un type hint cuando diriges un agente?</p>
+<label class="op"><input type="radio" name="m2-1" value="0"><span class="letra">A</span>Para que el contrato quede en el codigo y el agente resuelva el caso vacio en vez de inventarlo</label>
+<label class="op"><input type="radio" name="m2-1" value="1"><span class="letra">B</span>Para que el editor muestre colores</label>
+<label class="op"><input type="radio" name="m2-1" value="2"><span class="letra">C</span>Para que Python ejecute mas rapido</label>
+<label class="op"><input type="radio" name="m2-1" value="3"><span class="letra">D</span>Solo para documentacion, no tiene efecto</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Omitir en silencio es el error caro: el conteo queda mal y nadie se entera. Un exit code distinto de cero permite que el proceso que lo llama lo detecte.">
+<p class="ptexto"><b>2.</b> Que debe hacer un script cuando una fila de la fuente viene sin empresa?</p>
+<label class="op"><input type="radio" name="m2-2" value="0"><span class="letra">A</span>Abortar con excepcion, mensaje claro y exit code distinto de cero</label>
+<label class="op"><input type="radio" name="m2-2" value="1"><span class="letra">B</span>Dejar la columna vacia en la salida</label>
+<label class="op"><input type="radio" name="m2-2" value="2"><span class="letra">C</span>Omitir la fila y seguir, para no romper el proceso</label>
+<label class="op"><input type="radio" name="m2-2" value="3"><span class="letra">D</span>Rellenar con la empresa de la fila anterior</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="La funcion declara QUE es aceptable, una vez. El test ejecuta esa funcion contra un caso concreto y muestra rojo o verde. Separarlos permite reusar el criterio en el pipeline.">
+<p class="ptexto"><b>3.</b> Cual es la diferencia entre un test y una funcion de verificacion?</p>
+<label class="op"><input type="radio" name="m2-3" value="0"><span class="letra">A</span>El test es mas rapido</label>
+<label class="op"><input type="radio" name="m2-3" value="1"><span class="letra">B</span>La funcion de verificacion no puede usar Python</label>
+<label class="op"><input type="radio" name="m2-3" value="2"><span class="letra">C</span>Ninguna, es el mismo archivo con otro nombre</label>
+<label class="op"><input type="radio" name="m2-3" value="3"><span class="letra">D</span>La funcion de verificacion defina el criterio y el test lo ejecuta sobre datos concretos</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="Un cron o un CI mira el codigo de salida antes que el log. Con exit 2 aislado puede, por ejemplo, pedir la fuente corregida en vez de levantar una alerta de caida.">
+<p class="ptexto"><b>4.</b> Por que conviene usar un exit code propio para &#x27;datos malos&#x27; y no el mismo que un crash?</p>
+<label class="op"><input type="radio" name="m2-4" value="0"><span class="letra">A</span>Porque Python lo exige</label>
+<label class="op"><input type="radio" name="m2-4" value="1"><span class="letra">B</span>Para que el mensaje se vea mas corto</label>
+<label class="op"><input type="radio" name="m2-4" value="2"><span class="letra">C</span>Por convencion de estilo, no tiene efecto practico</label>
+<label class="op"><input type="radio" name="m2-4" value="3"><span class="letra">D</span>Porque el proceso que llama puede distinguir un problema de datos de un bug de codigo y reaccionar distinto</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="Entrada, salida y criterio del error son las tres piezas de un spec. Faltando una, el agente decide y el resultado no se puede comprobar.">
+<p class="ptexto"><b>5.</b> Que le falta a este spec: «lee el xlsx y escribe un csv con las cartas atrasadas»?</p>
+<label class="op"><input type="radio" name="m2-5" value="0"><span class="letra">A</span>El nombre del archivo de salida, la definicion de atrasada y el comportamiento ante filas malas</label>
+<label class="op"><input type="radio" name="m2-5" value="1"><span class="letra">B</span>Solo el nombre del agente que lo va a hacer</label>
+<label class="op"><input type="radio" name="m2-5" value="2"><span class="letra">C</span>La version de Python</label>
+<label class="op"><input type="radio" name="m2-5" value="3"><span class="letra">D</span>Nada, esta completo</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m2">Corregir</button><p class="resultado" data-modulo="m2"></p></div>
+</section>
+<div class="pie-nav"><a href="m1.html">&larr; Saber que hacer no basta</a><a class="der" href="m3.html">Romper a proposito &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

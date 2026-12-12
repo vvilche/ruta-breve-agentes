@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 - El proyecto: transformador de cartas</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item activo" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 07 · entregable</p>
+  <h1>El proyecto: transformador de cartas</h1>
+  <p class="meta">&asymp; 45 min &middot; 5 preguntas</p>
+  <p class="lead">Tres etapas con su prueba cada una, sobre datos reales en formato: CSV semicolon, XLSX multipagina y un YAML de reglas.</p>
+</header>
+<p>El proyecto junta las seis clases. Recibe dos fuentes que no coinciden (un export semicolon-delimited con decimales chilenos y un <code>.xlsx</code> con dos hojas y una fila incompleta), normaliza, clasifica con reglas externas, y emite un reporte con su compuerta de evaluacion.</p>
+<div class="caja caja-ojo"><b>Los datos del proyecto son ficticios</b> Las empresas, RUT, correos y cartas se inventaron para el ejercicio. Cualquier parecido con un coordinado real es coincidencia. Los formatos, en cambio, imitan los reales: semicolon, decimal con coma, XLSX multipagina y fecha en dos formatos.</div>
+<h3 id="estructura-esperada">Estructura esperada</h3>
+<figure class="codeblock"><figcaption><span>El arbol del entregable</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>transformador/
+├── contrato.py         estructura Carta, excepcion FilaInvalida
+├── normas.py           a_mora, a_fecha, normalizar_fila, leer_todo
+├── clasificar.py       clasificar(mora) -&gt; nivel, cortes del YAML
+├── evaluar.py          capas 1 a 3
+├── transformador.py    CLI: normalizar | reporte | listar
+├── mutar.py            cuatro mutaciones
+├── data/
+│   ├── cartas_ejemplo.csv     export semicolon, decimal con coma
+│   ├── cartas_ejemplo.xlsx    hojas Cartas y Contactos
+│   └── reglas.yaml            cortes y valores permitidos
+└── tests/
+    ├── test_normas.py
+    ├── test_clasificar.py
+    └── test_evaluar.py
+</code></pre><p class="pie-codigo">Un modulo por responsabilidad. Si contrato.py importa pandas, esta mezclado.</p></figure>
+<h3 id="las-dos-fuentes,-lado-a-lado">Las dos fuentes, lado a lado</h3>
+<figure class="codeblock"><figcaption><span>data/cartas_ejemplo.csv — formato de export chileno</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>N° carta;Fecha carta;Empresa;RUT;Instalacion;Tipo;Mora dias;Estado
+1124;04-03-2026;CODELCO DIVISION ANDINA;61.704.000-K;S/E LOS ANDES 220KV;PRS;12;Cerrada
+1131;11-03-2026;MINERA ESCONDIDA LTDA;79.889.320-0;S/E SALAR 110KV;SSCC;48;Abierta
+1146;19-03-2026;ENGIE ENERGIA CHILE S.A.;76.043.815-6;S/E CARDONES 220KV;PRS;;Abierta
+1150;02-04-2026;TRANSMEL S.A.;96.594.390-6;S/E EL MIRADOR 66KV;SCADA;75;Abierta
+1160;02-05-2026;AES ANDES S.A.;94.363.000-9;S/E ALTO JAHUEL 220KV;PMU;90;Abierta
+</code></pre><p class="pie-codigo">Semicolon como separador, fecha dd-mm-aaaa, y mora vacia en la 1146.</p></figure>
+<figure class="codeblock"><figcaption><span>data/cartas_ejemplo.xlsx — hoja Cartas, con una fila mala</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>N° carta | Fecha carta | Empresa                | RUT           | Tipo  | Mora dias | Estado
+1124     | 04-03-2026  | CODELCO DIVISION ANDINA| 61.704.000-K  | PRS   | 12        | Cerrada
+1131     | 11-03-2026  | MINERA ESCONDIDA LTDA  | 79.889.320-0  | SSCC  | 48        | Abierta
+1145     | 19-03-2026  | ENGIE ENERGIA CHILE    | 76.043.815-6  | PMU   | 3         | Cerrada
+1152     | 15-04-2026  | CODELCO DIVISION ANDINA| 61.704.000-K  | SSCC  | (vacio)   | Abierta
+1171     | 20-05-2026  | (SIN EMPRESA)          | 12.345.678-9  | PRS   | 5         | Abierta
+
+Hoja Contactos: Empresa | Contacto | Cargo | Email
+</code></pre><p class="pie-codigo">La fila 1171 esta a proposito sin empresa: el transformador debe abortar con FilaInvalida y exit 2.</p></figure>
+<h3 id="etapa-1-—-normalizar">Etapa 1 — normalizar</h3>
+<figure class="codeblock"><figcaption><span>transformador.py — CLI de tres comandos</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>import sys
+from pathlib import Path
+
+from evaluar import evaluar
+from normas import leer_todo, escribir_csv
+
+RAIZ = Path(__file__).resolve().parent
+FUENTES = [RAIZ / &quot;data&quot; / &quot;cartas_ejemplo.csv&quot;, RAIZ / &quot;data&quot; / &quot;cartas_ejemplo.xlsx&quot;]
+SALIDA = RAIZ / &quot;data&quot; / &quot;reporte.csv&quot;
+
+
+def cmd_normalizar() -&gt; int:
+    total = 0
+    for fuente in FUENTES:
+        cartas = leer_todo(fuente)          # levanta FilaInvalida con numero de carta
+        print(f&quot;{fuente.name}: {len(cartas)} cartas&quot;)
+        total += len(cartas)
+    print(f&quot;total: {total}&quot;)
+    return 0
+
+
+def cmd_reporte() -&gt; int:
+    cartas = [c for f in FUENTES for c in leer_todo(f)]
+    reglas = reglas_yaml()
+    errores = evaluar_datos(cartas, reglas)
+    if errores:
+        for e in errores:
+            print(f&quot;FALLA: {e}&quot;)
+        return 3
+    escribir_csv(cartas, SALIDA)
+    print(f&quot;ok: {len(cartas)} cartas -&gt; {SALIDA}&quot;)
+    return 0
+
+
+COMANDOS = {&quot;normalizar&quot;: cmd_normalizar, &quot;reporte&quot;: cmd_reporte}
+
+
+def main(argv: list[str]) -&gt; int:
+    if len(argv) != 2 or argv[1] not in COMANDOS:
+        print(f&quot;uso: python transformador.py normalizar|reporte&quot;, file=sys.stderr)
+        return 64
+    try:
+        return COMANDOS[argv[1]]()
+    except FilaInvalida as e:
+        print(f&quot;datos invalidos: {e}&quot;, file=sys.stderr)
+        return 2
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main(sys.argv))
+</code></pre><p class="pie-codigo">Una sola forma de capturar el error de datos: en main(), y devolviendo 2.</p></figure>
+<div class="salida"><b>Salida esperada</b><pre>$ python transformador.py normalizar
+datos invalidos: carta 1171: empresa vacia
+$ echo $?
+2</pre></div>
+<h3 id="etapa-2-—-clasificar">Etapa 2 — clasificar</h3>
+<p>La clasificacion no decide nada por su cuenta: los cortes salen del YAML. Es la diferencia entre un script que se usa un mes y uno que sobrevive el cambio de criterio del cliente.</p>
+<figure class="codeblock"><figcaption><span>clasificar.py</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>from functools import lru_cache
+from pathlib import Path
+
+import yaml
+
+REGLAS = Path(__file__).resolve().parent / &quot;data&quot; / &quot;reglas.yaml&quot;
+
+
+@lru_cache(maxsize=1)
+def reglas() -&gt; dict:
+    return yaml.safe_load(REGLAS.read_text(encoding=&quot;utf-8&quot;))
+
+
+def clasificar(mora_dias: int | None) -&gt; str:
+    &quot;&quot;&quot;Nivel de mora segun los cortes del YAML.
+
+    None significa NO INFORMADO: no es lo mismo que cero dias de mora.
+    &quot;&quot;&quot;
+    if mora_dias is None:
+        return &quot;sin dato&quot;
+    r = reglas()
+    if mora_dias &gt;= r[&quot;corte_critico_dias&quot;]:
+        return &quot;critico&quot;
+    if mora_dias &gt;= r[&quot;corte_alerta_dias&quot;]:
+        return &quot;alerta&quot;
+    return &quot;ok&quot;
+</code></pre><p class="pie-codigo">Si cambian el corte en el YAML, no hace falta tocar codigo. Y 'sin dato' es un nivel, no un hueco.</p></figure>
+<h3 id="etapa-3-—-reportar,-con-compuerta">Etapa 3 — reportar, con compuerta</h3>
+<p>El reporte se emite solo si pasa las tres capas de la clase 6. Ademas: el resumen que se manda por correo tiene que cuadrar con el detalle. Ese cuadre es un test, no una revision a ojo.</p>
+<figure class="codeblock"><figcaption><span>tests/test_evaluar.py — el test del cuadre</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>import csv
+from pathlib import Path
+
+from clasificar import clasificar
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def leer_detalle() -&gt; list[dict]:
+    with open(RAIZ / &quot;data&quot; / &quot;reporte.csv&quot;, encoding=&quot;utf-8&quot;, newline=&quot;&quot;) as f:
+        return list(csv.DictReader(f, delimiter=&quot;;&quot;))
+
+
+def test_el_resumen_cuadra_con_el_detalle():
+    filas = leer_detalle()
+    criticas_en_detalle = sum(1 for f in filas if f[&quot;nivel&quot;] == &quot;critico&quot;)
+    resumen = (RAIZ / &quot;data&quot; / &quot;resumen.txt&quot;).read_text(encoding=&quot;utf-8&quot;)
+    assert f&quot;criticas: {criticas_en_detalle}&quot; in resumen
+
+
+def test_ninguna_fila_queda_sin_nivel():
+    assert all(f[&quot;nivel&quot;] for f in leer_detalle())
+</code></pre><p class="pie-codigo">El primer test compara el resumen contra el detalle. Es el test que habria evitado casi todos los reportes que no cuadran.</p></figure>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 7 · entregar el proyecto funcionando</b></div>
+<p>Entreguen el arbol completo de arriba, con:</p>
+<ol>
+  <li><code>python transformador.py normalizar</code> que aborta con exit 2 y el mensaje
+  <code>carta 1171: empresa vacia</code> sobre el XLSX.</li>
+  <li><code>python transformador.py reporte</code> que emite <code>data/reporte.csv</code> y
+  <code>data/resumen.txt</code>, con exit 0 cuando todo cuadra.</li>
+  <li><code>pytest -q</code> en verde, con al menos un test por etapa.</li>
+  <li><code>python mutar.py</code> con <code>mutaciones que sobrevivieron: 0</code>.</li>
+  <li>Un <code>INFORME.md</code> de veinte lineas: los cuatro numeros del pipeline (crudas,
+  validas, clasificadas, escritas) y como los obtuvieron.</li>
+</ol>
+<p><b>Criterio de aceptacion.</b> Si el CSV y el XLSX se contradicen (el numero 1146 existe en uno con
+mora 19-03 y en el otro no), el entregable tiene que decir que contradiccion encontro y cual es la
+fuente que mando. Elegir sin decirlo es un rechazo.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p>Los cinco puntos se comprueban corriendo. Un <code>INFORME.md</code> sin los cuatro
+numeros, o con numeros que no coinciden con la salida de <code>normalizar</code>, se rechaza: es la
+regla de la casa.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m7">
+<div class="preg" data-correcta="3" data-exp="Omitir o rellenar en silencio cambia el total sin avisar. Abortar con el numero de carta permite que alguien corrija la fuente y vuelva a correr.">
+<p class="ptexto"><b>1.</b> El XLSX trae una fila sin empresa. Cual es el comportamiento correcto?</p>
+<label class="op"><input type="radio" name="m7-1" value="0"><span class="letra">A</span>Abortar con FilaInvalida, numero de carta en el mensaje y exit 2</label>
+<label class="op"><input type="radio" name="m7-1" value="1"><span class="letra">B</span>Rellenar con &#x27;SIN EMPRESA&#x27; y seguir</label>
+<label class="op"><input type="radio" name="m7-1" value="2"><span class="letra">C</span>Guardarla en un archivo aparte sin avisar</label>
+<label class="op"><input type="radio" name="m7-1" value="3"><span class="letra">D</span>Omitirla y seguir con el total mas bajo</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="Una cifra, un solo origen. Si el cliente cambia el criterio, se edita el YAML y no el codigo; y no hay dos copias que se desincronicen.">
+<p class="ptexto"><b>2.</b> De donde salen los cortes de 60 y 30 dias?</p>
+<label class="op"><input type="radio" name="m7-2" value="0"><span class="letra">A</span>De data/reglas.yaml, un unico origen que el codigo lee</label>
+<label class="op"><input type="radio" name="m7-2" value="1"><span class="letra">B</span>Del encabezado del Excel</label>
+<label class="op"><input type="radio" name="m7-2" value="2"><span class="letra">C</span>De la memoria del agente</label>
+<label class="op"><input type="radio" name="m7-2" value="3"><span class="letra">D</span>De constantes en clasificar.py</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="1" data-exp="El desfase entre resumen y detalle es el error tipico de estos encargos. Comparar el conteo del detalle contra el texto del resumen lo detecta sin revision manual.">
+<p class="ptexto"><b>3.</b> Que debe hacer el test del cuadre del resumen?</p>
+<label class="op"><input type="radio" name="m7-3" value="0"><span class="letra">A</span>Nada, el cuadre se revisa a ojo</label>
+<label class="op"><input type="radio" name="m7-3" value="1"><span class="letra">B</span>Comprobar que resumen.txt no esta vacio</label>
+<label class="op"><input type="radio" name="m7-3" value="2"><span class="letra">C</span>Contar las criticas en el detalle y exigir que esa cifra aparezca en el resumen</label>
+<label class="op"><input type="radio" name="m7-3" value="3"><span class="letra">D</span>Comprobar que el resumen tiene menos de 500 palabras</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="Una contradiccion entre fuentes no se resuelve eligiendo en silencio: se declara la regla de precedencia. Sin eso, el numero cambia segun el orden de lectura, y el resultado no es reproducible.">
+<p class="ptexto"><b>4.</b> Que debe hacer el transformador cuando el CSV y el XLSX se contradicen en el numero de carta?</p>
+<label class="op"><input type="radio" name="m7-4" value="0"><span class="letra">A</span>Usar el ultimo leido</label>
+<label class="op"><input type="radio" name="m7-4" value="1"><span class="letra">B</span>Promediar</label>
+<label class="op"><input type="radio" name="m7-4" value="2"><span class="letra">C</span>Reportar la contradiccion y declarar cual es la fuente que manda, antes de seguir</label>
+<label class="op"><input type="radio" name="m7-4" value="3"><span class="letra">D</span>Ignorar la fila del XLSX</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="El contrato declara que es valido, sin entrada/salida. Si importa pandas, valida y carga en el mismo lugar, y las pruebas dependen de archivos reales.">
+<p class="ptexto"><b>5.</b> Si contrato.py importa pandas, que esta mal?</p>
+<label class="op"><input type="radio" name="m7-5" value="0"><span class="letra">A</span>Que pandas no soporta ese uso</label>
+<label class="op"><input type="radio" name="m7-5" value="1"><span class="letra">B</span>Nada</label>
+<label class="op"><input type="radio" name="m7-5" value="2"><span class="letra">C</span>El contrato quedo mezclado con la carga: valida y lee a la vez, y no se puede probar sin archivos</label>
+<label class="op"><input type="radio" name="m7-5" value="3"><span class="letra">D</span>Solo la velocidad</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m7">Corregir</button><p class="resultado" data-modulo="m7"></p></div>
+</section>
+<div class="pie-nav"><a href="m6.html">&larr; Evaluar un resultado de agente</a><a class="der" href="m8.html">El examen de salida &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

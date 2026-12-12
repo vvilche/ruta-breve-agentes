@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05 - Estilo que el agente escribe bien</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item activo" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 05 · la parte corta de Python</p>
+  <h1>Estilo que el agente escribe bien</h1>
+  <p class="meta">&asymp; 14 min &middot; 5 preguntas</p>
+  <p class="lead">Lo que conviene saber para leer y dirigir codigo generado: comprensiones, diccionarios, manejo del vacio y los dos modismos que se usan todos los dias.</p>
+</header>
+<p>Esta es la parte corta, y es corta por una razon: no es el curso de Python. Son las cuatro o cinco construcciones que aparecen en practicamente todo el codigo generado, mas los dos modismos sobre el vacio que causan mas rework.</p>
+<h3 id="comprensiones:-leerlas-antes-que-escribir">Comprensiones: leerlas antes que escribir</h3>
+<figure class="codeblock"><figcaption><span>Comprension: la forma que usa todo el mundo</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code># ciclo explicito
+atrasadas = []
+for c in cartas:
+    if c.mora_dias &gt;= 30:
+        atrasadas.append(c)
+
+# comprension: misma cosa, y se lee de una vez
+atrasadas = [c for c in cartas if c.mora_dias &gt;= 30]
+
+# diccionario: contar por tipo en una linea
+por_tipo = {}
+for c in cartas:
+    por_tipo[c.tipo] = por_tipo.get(c.tipo, 0) + 1
+
+por_tipo = {}
+from collections import Counter
+por_tipo = Counter(c.tipo for c in cartas)
+</code></pre><p class="pie-codigo">Si no cabe en una linea, no es comprension: es un ciclo. Forzar una comprension de tres niveles es peor que el ciclo.</p></figure>
+<h3 id="diccionarios-con-get-y-valor-por-defecto">Diccionarios con get y valor por defecto</h3>
+<p>El 90% de los <code>KeyError</code> en datos reales se evita con <code>.get</code> y decidiendo, en el codigo, que significa el vacio. Y el vacio, en este dominio, tiene tres significados distintos que no se pueden colapsar.</p>
+<div class="tabla-wrap"><table><thead><tr><th>Valor en la fuente</th><th>Que significa</th><th>Que debe hacer el codigo</th></tr></thead><tbody><tr><td>la celda no existe</td><td>el export cambio de formato</td><td>fallar fuerte, es un cambio de contrato</td></tr><tr><td>la celda existe y esta vacia</td><td>dato no informado</td><td>valor declarado (0 / 'sin dato'), nunca silencio</td></tr><tr><td>la celda trae '-' o 'N/A'</td><td>dato que venia negativo o no aplica</td><td>normalizar con una regla explicita</td></tr></tbody></table></div>
+<figure class="codeblock"><figcaption><span>La regla del vacio, escrita una vez</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>SIN_DATO = {None, &quot;&quot;, &quot;-&quot;, &quot;N/A&quot;, &quot;s/i&quot;}
+
+
+def a_mora(celda: object) -&gt; int | None:
+    &quot;&quot;&quot;Devuelve None solo cuando la fuente dice explicitamente que no hay dato.&quot;&quot;&quot;
+    if celda is None:
+        return None
+    if isinstance(celda, str):
+        if celda.strip() in SIN_DATO:
+            return None
+        celda = celda.replace(&quot;.&quot;, &quot;&quot;).replace(&quot;,&quot;, &quot;.&quot;)   # formato chileno
+    try:
+        return int(float(celda))
+    except (TypeError, ValueError) as e:
+        raise FilaInvalida(f&quot;mora no numerica: {celda!r}&quot;) from e
+</code></pre><p class="pie-codigo">Nunca convertir el no-informado en cero sin decirlo: cero y desconocido son cosas distintas en el reporte.</p></figure>
+<div class="caja caja-ojo"><b>Un ValueError silenciado es un dato perdido</b> El <code>except: pass</code> es el error mas caro que se escribe en estos scripts, y el agente lo escribe si no se le dice que no. Cada excepcion capturada tiene que dejar rastro o re-lanzarse.</div>
+<h3 id="los-dos-modismos-de-todos-los-dias">Los dos modismos de todos los dias</h3>
+<figure class="codeblock"><figcaption><span>Fechas y rutas</span><span class="lang">python</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>from datetime import date, datetime
+from pathlib import Path
+
+# un formato distinto en cada fuente: se declara, no se adivina
+FORMATOS = (&quot;%d-%m-%Y&quot;, &quot;%Y-%m-%d&quot;, &quot;%d/%m/%Y&quot;)
+
+
+def a_fecha(texto: str) -&gt; date:
+    for f in FORMATOS:
+        try:
+            return datetime.strptime(texto.strip(), f).date()
+        except ValueError:
+            continue
+    raise FilaInvalida(f&quot;fecha no reconocida: {texto!r}&quot;)
+
+
+# rutas relativas al archivo, nunca relativas al directorio donde estas parado
+RAIZ = Path(__file__).resolve().parent
+DATOS = RAIZ / &quot;data&quot;
+salida = DATOS / &quot;cartas_norm.csv&quot;
+</code></pre><p class="pie-codigo">%d-%m-%Y y %Y-%m-%d no son intercambiables: el 04-03-2026 es marzo para una y abril para la otra.</p></figure>
+<div class="caja caja-ojo"><b>El 04-03-2026</b> En Chile una carta del 4 de marzo se escribe 04-03-2026. Leida como <code>%m-%d-%Y</code> se vuelve 3 de abril. Un dia de diferencia en una mora de 60 cambia la clasificacion, y no revienta nada.</div>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 5 · normalizar la mora y la fecha, con pruebas</b></div>
+<p>Escriban <code>a_mora</code> y <code>a_fecha</code> como arriba, y agreguen a su suite al menos
+seis tests:</p>
+<ul>
+  <li><code>a_mora(None)</code> devuelve <code>None</code>, no cero.</li>
+  <li><code>a_mora("")</code> devuelve <code>None</code>.</li>
+  <li><code>a_mora("45")</code> devuelve 45.</li>
+  <li><code>a_mora("cuarenta")</code> levanta <code>FilaInvalida</code>.</li>
+  <li><code>a_fecha("04-03-2026")</code> devuelve el 4 de marzo de 2026 (<b>no</b> el 3 de abril).</li>
+  <li><code>a_fecha("2026-03-04")</code> devuelve el 4 de marzo de 2026.</li>
+</ul>
+<p>Sellen el caso de la fecha con un <code>assert</code> sobre el dia y el mes por separado: los dos
+formatos dan una fecha valida, asi que solo comprobando el dia se distingue cual se aplico.</p>
+</div>
+<div class="verificar"><b>Como se verifica</b><p>Con la prueba del 4 de marzo escrita, cambien <code>FORMATOS</code> y dejen
+<code>%m-%d-%Y</code> primero. La prueba debe ponerse roja. Si no se pone roja, el test compara objetos
+fecha sin mirar dia y mes, y no mide lo que cree medir.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m5">
+<div class="preg" data-correcta="1" data-exp="Vacio significa &#x27;no informado&#x27;, y cero significa &#x27;cero dias de mora&#x27;. Colapsarlos es el error que hace que un reporte cierre con cifras que no cuadran.">
+<p class="ptexto"><b>1.</b> Que devuelve a_mora(&quot;&quot;) si el campo viene vacio en la fuente?</p>
+<label class="op"><input type="radio" name="m5-1" value="0"><span class="letra">A</span>None o 0 segun la version de Python</label>
+<label class="op"><input type="radio" name="m5-1" value="1"><span class="letra">B</span>0, porque vacio es cero</label>
+<label class="op"><input type="radio" name="m5-1" value="2"><span class="letra">C</span>-1, para marcarlo</label>
+<label class="op"><input type="radio" name="m5-1" value="3"><span class="letra">D</span>None, y esa distincion tiene que verse en el reporte</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="El 04 se interpreta como mes (abril) y el 03 como dia. Da 3 de abril: una fecha valida, un mes de diferencia y ningun error.">
+<p class="ptexto"><b>2.</b> Una carta del 4 de marzo escrita 04-03-2026, leida con %m-%d-%Y. Que fecha queda?</p>
+<label class="op"><input type="radio" name="m5-2" value="0"><span class="letra">A</span>Levanta ValueError</label>
+<label class="op"><input type="radio" name="m5-2" value="1"><span class="letra">B</span>4 de marzo, igual</label>
+<label class="op"><input type="radio" name="m5-2" value="2"><span class="letra">C</span>3 de abril</label>
+<label class="op"><input type="radio" name="m5-2" value="3"><span class="letra">D</span>4 de abril</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="La comprension reduce codigo de lectura unica. Metida a la fuerza en lógica de tres niveles es ilegible y el agente la escribe asi cuando se le pide &#x27;en una linea&#x27;.">
+<p class="ptexto"><b>3.</b> Cuando conviene usar una comprension y cuando un ciclo?</p>
+<label class="op"><input type="radio" name="m5-3" value="0"><span class="letra">A</span>Solo en Python 3.11 o superior</label>
+<label class="op"><input type="radio" name="m5-3" value="1"><span class="letra">B</span>Siempre comprension, es mas corta</label>
+<label class="op"><input type="radio" name="m5-3" value="2"><span class="letra">C</span>Cuando cabe en una linea y se lee de una vez; si hay tres niveles, es un ciclo</label>
+<label class="op"><input type="radio" name="m5-3" value="3"><span class="letra">D</span>Nunca, es mas lenta</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="Cada excepcion capturada tiene que dejar rastro o re-lanzarse. El &lt;code&gt;except: pass&lt;/code&gt; es la causa mas comun de &#x27;el total no cuadra&#x27;.">
+<p class="ptexto"><b>4.</b> Que tiene de malo un except: pass en un transformador de datos?</p>
+<label class="op"><input type="radio" name="m5-4" value="0"><span class="letra">A</span>Que hay que importar una libreria</label>
+<label class="op"><input type="radio" name="m5-4" value="1"><span class="letra">B</span>Es mas lento</label>
+<label class="op"><input type="radio" name="m5-4" value="2"><span class="letra">C</span>Que convierte un dato perdido en un exito silencioso: la fila desaparece y nadie se entera</label>
+<label class="op"><input type="radio" name="m5-4" value="3"><span class="letra">D</span>Nada, es una practica aceptada</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="Es la causa tipica de &#x27;funciona en mi maquina&#x27;. La ruta relativa al archivo hace que el resultado no dependa del directorio desde el que se ejecuta.">
+<p class="ptexto"><b>5.</b> Por que las rutas se arman desde __file__ y no desde el directorio actual?</p>
+<label class="op"><input type="radio" name="m5-5" value="0"><span class="letra">A</span>Porque Windows no permite rutas relativas</label>
+<label class="op"><input type="radio" name="m5-5" value="1"><span class="letra">B</span>Porque las rutas absolutas son mas rapidas</label>
+<label class="op"><input type="radio" name="m5-5" value="2"><span class="letra">C</span>Porque es mas corto</label>
+<label class="op"><input type="radio" name="m5-5" value="3"><span class="letra">D</span>Porque el script debe funcionar igual desde el editor, el terminal o un cron, sin depender de donde se lo lanzo</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m5">Corregir</button><p class="resultado" data-modulo="m5"></p></div>
+</section>
+<div class="pie-nav"><a href="m4.html">&larr; Leer el codigo cuando la prueba no alcanza</a><a class="der" href="m6.html">Evaluar un resultado de agente &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

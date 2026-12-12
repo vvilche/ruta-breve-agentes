@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 - Saber que hacer no basta</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item activo" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab">
+  <p class="kicker">Clase 01 · el criterio</p>
+  <h1>Saber que hacer no basta</h1>
+  <p class="meta">&asymp; 12 min &middot; 5 preguntas</p>
+  <p class="lead">Por que dirigir a un agente es una habilidad distinta de programar, y donde se rompe cuando no sabes leer el resultado.</p>
+</header>
+<p>Hay dos formas de trabajar con un agente. La primera es pedir algo y aceptar la respuesta si suena razonable. La segunda es pedir algo, saber de antemano como se ve que salio bien, y comprobarlo. La diferencia entre las dos no es tecnica: es si puedes detectar cuando el agente se equivoco.</p>
+<p>Un agente no falla fuerte. Falla con silencio: devuelve cero filas donde habia tres, redondea un total, o ignora una columna que no encontraba. Si no existe una comprobacion independiente, ese silencio llega hasta el cliente como si fuera un dato.</p>
+<h3 id="los-cuatro-saberes">Los cuatro saberes</h3>
+<p>Para usar agentes con responsabilidad se necesitan cuatro cosas, y ninguna es escribir Python elegante:</p>
+<div class="tabla-wrap"><table><thead><tr><th>Saber</th><th>Que significa en la practica</th><th>Como se adquiere</th></tr></thead><tbody><tr><td>Que hacer</td><td>el criterio del negocio: que problema vale la pena, que se descarta</td><td>oficio; ya lo tienes</td></tr><tr><td>Que esperar</td><td>la salida exacta que distingue exito de falla</td><td>se escribe ANTES de pedir</td></tr><tr><td>Como comprobarlo</td><td>la prueba que falla si el resultado esta mal</td><td>es la materia de este curso</td></tr><tr><td>Que leer</td><td>entrar al codigo generado cuando la prueba no alcanza</td><td>practica corta y concreta</td></tr></tbody></table></div>
+<div class="caja caja-ojo"><b>Casi todo el mundo tiene el primer saber y le falta el segundo.</b> Sin el segundo no hay tercero posible: no puedes verificar lo que no definiste.</div>
+<h3 id="como-se-ve-en-concreto">Como se ve en concreto</h3>
+<p>Este es un pedido malo y otro bueno. El malo no esta mal escrito: esta incompleto en el punto que importa.</p>
+<figure class="codeblock"><figcaption><span>Pedido sin criterio de exito</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>«Hazme un script que lea el excel de cartas y me diga cuales estan atrasadas»
+
+Problemas:
+  - no dice que hoja del excel
+  - no dice si &#x27;atrasada&#x27; son 30, 45 o 60 dias
+  - no dice que hacer con filas sin empresa
+  - no dice como sabremos que conto bien</code></pre><p class="pie-codigo">El agente va a elegir las cuatro cosas por ti y a no avisarte de sus elecciones.</p></figure>
+<figure class="codeblock"><figcaption><span>El mismo pedido, especificado</span><span class="lang">texto</span><button class="copiar" type="button">copiar</button></figcaption><pre><code>Lee la hoja &#x27;Cartas&#x27; de data/cartas_ejemplo.xlsx.
+Emite data/atrasadas.csv con estas columnas exactas:
+  carta;empresa;tipo;mora_dias;nivel
+Regla: nivel = &#x27;critico&#x27; si mora_dias &gt;= 60, &#x27;alerta&#x27; si &gt;= 30, &#x27;ok&#x27; si &lt; 30.
+Si una fila trae la empresa en blanco: aborta con exit code 2 y el mensaje
+  &quot;fila N sin empresa&quot; en stderr. No la omitas en silencio.
+Al terminar imprime: total de filas leidas y total de atrasadas.
+Entrega tambien tests/test_atrasadas.py con un test por cada regla.</code></pre><p class="pie-codigo">Cambio la especificacion, no el agente. Ahora se puede comprobar.</p></figure>
+<p>Fijate en las tres decisiones que hace el segundo pedido y no el primero: define el contrato (columnas exactas), define el fracaso (exit code y mensaje) y exige la prueba en el mismo encargo.</p>
+<div class="caja caja-ok"><b>Por que la prueba va en el mismo pedido</b> Si la pides despues, ya tienes codigo que quieres que este bien, y eso sesga la prueba. Pedirla con el codigo la vuelve una condicion del trabajo, no un tramite.</div>
+<div class="ejercicio"><div class="cab"><span class="badge badge-metido">METIDO</span><b>Ejercicio 1 · especificar antes de pedir</b></div>
+<p>Tomen un pedido real que le hayan hecho a un agente en los ultimos dias. Reescribanlo con los
+cuatro elementos: entrada exacta, salida exacta, comportamiento ante el error, y como se comprueba.</p>
+<p>No ejecuten nada todavia. Guardenlo en <code>especificaciones/mi-pedido.md</code> y traiganlo
+a la clase 2.</p>
+</div>
+<div class="caja caja-info"><b>Saber que hacer es criterio, no sintaxis.</b> El criterio es lo que sobra en un buen product owner y falta en un ingeniero junior. Pero sin la segunda columna de la tabla de arriba, el criterio no se puede transferir a una maquina.</div>
+<div class="verificar"><b>Como se verifica</b><p>El ejercicio 1 se verifica asi: alguien distinto lee la reescritura y puede responder tres preguntas sin preguntarte nada. Cual es la entrada exacta. Cual es la salida exacta. Que pasa si falta un dato.</p>
+<p>Si alguna respuesta es "depende", el pedido no estaba especificado. Reescribir hasta que las tres tengan una respuesta unica.</p></div>
+<section class="evaluacion">
+  <h2>Comprobacion</h2>
+  <div class="quiz" data-modulo="m1">
+<div class="preg" data-correcta="1" data-exp="El riesgo del agente no es que se equivoque: es que no dice que eligio. El junior duda en voz alta; el agente completa el hueco con una suposicion razonable y sigue.">
+<p class="ptexto"><b>1.</b> Cual es la diferencia practica entre trabajar con un agente y trabajar con un junior?</p>
+<label class="op"><input type="radio" name="m1-1" value="0"><span class="letra">A</span>No hay diferencia: ambos hay que supervisarlos</label>
+<label class="op"><input type="radio" name="m1-1" value="1"><span class="letra">B</span>El junior pregunta cuando duda; el agente decide en silencio y sigue</label>
+<label class="op"><input type="radio" name="m1-1" value="2"><span class="letra">C</span>El agente escribe codigo con otra sintaxis</label>
+<label class="op"><input type="radio" name="m1-1" value="3"><span class="letra">D</span>El junior necesita mas tiempo para la misma tarea</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="Solo el segundo nombra la entrada, la salida exacta y el criterio de clasificacion. Los otros dejan el contrato y los cortes a criterio del agente.">
+<p class="ptexto"><b>2.</b> Cual de estos pedidos tiene criterio de exito verificable?</p>
+<label class="op"><input type="radio" name="m1-2" value="0"><span class="letra">A</span>«Procesa el excel y dejalo ordenado»</label>
+<label class="op"><input type="radio" name="m1-2" value="1"><span class="letra">B</span>«Genera un reporte de las cartas atrasadas»</label>
+<label class="op"><input type="radio" name="m1-2" value="2"><span class="letra">C</span>«Lee la hoja Cartas y emite atrasadas.csv con columnas carta, tipo, mora_dias y nivel, clasificando por los cortes del YAML»</label>
+<label class="op"><input type="radio" name="m1-2" value="3"><span class="letra">D</span>«Hazme un script de mora parecido al que hicimos la otra vez»</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="3" data-exp="El sesgo de confirmacion aplica igual a las personas. Escribir la prueba antes del codigo (o pedirla junto) fuerza a declarar el contrato, no a justificar lo que ya esta escrito.">
+<p class="ptexto"><b>3.</b> Por que la prueba conviene pedirla en el mismo encargo y no despues?</p>
+<label class="op"><input type="radio" name="m1-3" value="0"><span class="letra">A</span>Porque las pruebas solo sirven el primer dia</label>
+<label class="op"><input type="radio" name="m1-3" value="1"><span class="letra">B</span>Porque tarda menos</label>
+<label class="op"><input type="radio" name="m1-3" value="2"><span class="letra">C</span>Porque el agente se olvida de lo que hizo</label>
+<label class="op"><input type="radio" name="m1-3" value="3"><span class="letra">D</span>Porque si la escribes mirando codigo que quieres que este bien, la acomodas a lo que el codigo hace</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="0" data-exp="Cero filas no es un error visible: es una salida valida del codigo. Sin una expectativa escrita sobre el contenido, ningun sistema la va a marcar como falla.">
+<p class="ptexto"><b>4.</b> Un script devuelve cero filas donde deberia devolver tres. Que fallo primero?</p>
+<label class="op"><input type="radio" name="m1-4" value="0"><span class="letra">A</span>El archivo de entrada estaba corrupto</label>
+<label class="op"><input type="radio" name="m1-4" value="1"><span class="letra">B</span>El agente escribio codigo incorrecto</label>
+<label class="op"><input type="radio" name="m1-4" value="2"><span class="letra">C</span>Nadie definio como se veia un resultado correcto, asi que el vacio paso como valido</label>
+<label class="op"><input type="radio" name="m1-4" value="3"><span class="letra">D</span>Python no maneja bien los archivos Excel</label>
+<p class="fb"></p></div>
+<div class="preg" data-correcta="2" data-exp="La excepcion y el cuelgue se ven. El fallo caro es el que devuelve un archivo con las columnas correctas y los valores equivocados.">
+<p class="ptexto"><b>5.</b> Que significa que un agente falle en silencio?</p>
+<label class="op"><input type="radio" name="m1-5" value="0"><span class="letra">A</span>Que produce una salida valida en forma y vacia o desplazada en contenido</label>
+<label class="op"><input type="radio" name="m1-5" value="1"><span class="letra">B</span>Que no encuentra la libreria instalada</label>
+<label class="op"><input type="radio" name="m1-5" value="2"><span class="letra">C</span>Que lanza una excepcion de Python</label>
+<label class="op"><input type="radio" name="m1-5" value="3"><span class="letra">D</span>Que se queda colgado sin responder</label>
+<p class="fb"></p></div>
+<button class="corregir" data-modulo="m1">Corregir</button><p class="resultado" data-modulo="m1"></p></div>
+</section>
+<div class="pie-nav"><a class="der" href="m2.html">Un spec que se puede verificar &rarr;</a></div>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>

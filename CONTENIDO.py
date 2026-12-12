@@ -806,10 +806,10 @@ debe dar 3. Con el CSV limpio, 0. Ese par de exit codes es la evidencia de que l
         "titulo": "El proyecto: transformador de cartas",
         "kicker": "Clase 07 · entregable",
         "minutos": 45,
-        "resumen": "Tres etapas con su prueba cada una, sobre datos reales en formato: CSV semicolon, XLSX multih noja y un YAML de reglas.",
+        "resumen": "Tres etapas con su prueba cada una, sobre datos reales en formato: CSV semicolon, XLSX multipagina y un YAML de reglas.",
         "cuerpo": [
             ("p", "El proyecto junta las seis clases. Recibe dos fuentes que no coinciden (un export semicolon-delimited con decimales chilenos y un <code>.xlsx</code> con dos hojas y una fila incompleta), normaliza, clasifica con reglas externas, y emite un reporte con su compuerta de evaluacion."),
-            ("nota", "Los datos del proyecto son ficticios", "Las empresas, RUT, correos y cartas se inventaron para el ejercicio. Cualquier parecido con un coordinado real es coincidencia. Los formatos, en cambio, imitan los reales: semicolon, decimal con coma, XLSX multih noja y fecha en dos formatos.", "ojo"),
+            ("nota", "Los datos del proyecto son ficticios", "Las empresas, RUT, correos y cartas se inventaron para el ejercicio. Cualquier parecido con un coordinado real es coincidencia. Los formatos, en cambio, imitan los reales: semicolon, decimal con coma, XLSX multipagina y fecha en dos formatos.", "ojo"),
             ("h", "Estructura esperada"),
             ("codigo", "El arbol del entregable", "texto",
              "transformador/\n"

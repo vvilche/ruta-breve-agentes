@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dirigir agentes, enterarse cuando fallan</title>
+<link rel="stylesheet" href="curso.css">
+</head>
+<body>
+<nav class="lateral"><a class="marca" href="index.html">Ruta breve<br><small>Dirigir agentes, enterarse cuando fallan</small></a><a class="nav-item" href="m1.html"><span class="num">01</span>Saber que hacer no basta</a><a class="nav-item" href="m2.html"><span class="num">02</span>Un spec que se puede verificar</a><a class="nav-item" href="m3.html"><span class="num">03</span>Romper a proposito</a><a class="nav-item" href="m4.html"><span class="num">04</span>Leer el codigo cuando la prueba no alcanza</a><a class="nav-item" href="m5.html"><span class="num">05</span>Estilo que el agente escribe bien</a><a class="nav-item" href="m6.html"><span class="num">06</span>Evaluar un resultado de agente</a><a class="nav-item" href="m7.html"><span class="num">07</span>El proyecto: transformador de cartas</a><a class="nav-item" href="m8.html"><span class="num">08</span>El examen de salida</a><a class="nav-item volver" href="index.html">&larr; Indice</a></nav>
+<main>
+
+<header class="cab portada">
+  <p class="kicker">Ruta breve · curso autocontenido</p>
+  <h1>Dirigir agentes, enterarse cuando fallan</h1>
+  <p class="lead">Un curso corto para quien ya sabe QUE hacer con un agente y quiere dejar de depender de que el agente le avise cuando se equivoco. No ensena Python de cero: ensena a especificar, romper, verificar y leer codigo. Cuatro clases de fundamento y un proyecto que se defiende.</p>
+</header>
+<div class="caja caja-info"><b>Antes de empezar.</b> Python 3.10 o superior y un editor. Nada mas: ni frameworks, ni API keys, ni cuenta en la nube. Todos los datos de practica vienen incluidos y son ficticios. Si ya dirigiste agentes a producir archivos, estas en el punto de partida correcto.</div>
+<div class="caja caja-ojo"><b>La regla de la casa.</b> El entregable es la salida real de la herramienta, no su descripcion. Si no lo corriste, no esta hecho. Si fallo, lo dices. Un <code>.md</code> que cuenta lo que hiciste no es un entregable; un script con su prueba pasando, si. Este curso no tiene una sola pregunta cuya respuesta sea copiar la explicacion de arriba.</div>
+<h2>Modulos</h2>
+<div class="tarjetas"><a class="tarjeta" href="m1.html"><span class="num">01</span><span class="cuerpo"><b>Saber que hacer no basta</b><span class="desc">Por que dirigir a un agente es una habilidad distinta de programar, y donde se rompe cuando no sabes leer el resultado.</span><span class="min">12 min</span></span></a><a class="tarjeta" href="m2.html"><span class="num">02</span><span class="cuerpo"><b>Un spec que se puede verificar</b><span class="desc">Entrada, salida, errores y criterio de aceptacion, ya como codigo: el tipo como contrato y la verificacion como funcion.</span><span class="min">16 min</span></span></a><a class="tarjeta" href="m3.html"><span class="num">03</span><span class="cuerpo"><b>Romper a proposito</b><span class="desc">Como se escribe una prueba que falla de verdad, y como se comprueba que la prueba no es decorativa: mutaciones.</span><span class="min">18 min</span></span></a><a class="tarjeta" href="m4.html"><span class="num">04</span><span class="cuerpo"><b>Leer el codigo cuando la prueba no alcanza</b><span class="desc">print, pdb y errores que mienten. Como encontrar la causa sin volver a pedirle al agente que lo arregle.</span><span class="min">16 min</span></span></a><a class="tarjeta" href="m5.html"><span class="num">05</span><span class="cuerpo"><b>Estilo que el agente escribe bien</b><span class="desc">Lo que conviene saber para leer y dirigir codigo generado: comprensiones, diccionarios, manejo del vacio y los dos modismos que se usan todos los dias.</span><span class="min">14 min</span></span></a><a class="tarjeta" href="m6.html"><span class="num">06</span><span class="cuerpo"><b>Evaluar un resultado de agente</b><span class="desc">Deterministico primero, LLM solo cuando hace falta. Escalares, patrones, reglas de negocio y juicio, con el orden que no se cambia.</span><span class="min">15 min</span></span></a><a class="tarjeta" href="m7.html"><span class="num">07</span><span class="cuerpo"><b>El proyecto: transformador de cartas</b><span class="desc">Tres etapas con su prueba cada una, sobre datos reales en formato: CSV semicolon, XLSX multipagina y un YAML de reglas.</span><span class="min">45 min</span></span></a><a class="tarjeta" href="m8.html"><span class="num">08</span><span class="cuerpo"><b>El examen de salida</b><span class="desc">Tres fases como el Specialist de Palantir: planear sin IA, construir con IA y modificar sin IA.</span><span class="min">30 min</span></span></a></div>
+<h2>El proyecto del curso</h2>
+
+<p>Un transformador de cartas del Coordinador en tres etapas, cada una con su prueba:</p>
+<ol>
+  <li><b>Normalizar.</b> Leer un export semicolon-delimited y un <code>.xlsx</code> de varias hojas,
+  y emitir un CSV canonico. Las fuentes no coinciden entre si (fecha en dos formatos, una fila con
+  la empresa en blanco) y el transformador debe fallar fuerte o corregir de forma declarada.</li>
+  <li><b>Clasificar.</b> Aplicar reglas de mora y criticidad desde un YAML a los registros limpios.</li>
+  <li><b>Reportar.</b> Emitir el listado priorizado y el resumen que se manda por correo, con
+  cifras que cuadren con la fuente.</li>
+</ol>
+<p>Cada etapa se entrega con su <code>test_*.py</code>. La etapa 3 no se acepta si el resumen
+no cuadra con el detalle: ese es el error tipico de estos encargos y el que mas caro se paga.</p>
+
+<h2>Como se aprueba</h2>
+
+<p>No hay nota ni certificado. Se aprueba cuando pueden mostrar cuatro cosas, en este orden:</p>
+<ol>
+  <li>El proyecto del curso corriendo de punta a punta con un comando.</li>
+  <li>Una prueba que <b>falla</b> cuando se rompe el codigo a proposito, y se ve el rojo.</li>
+  <li>Un informe de una pagina con el error que encontraron y como lo detectaron.</li>
+  <li>La explicacion, en cinco minutos y sin abrir el codigo, de por que el diseno que eligieron
+  aguanta el proximo archivo distinto.</li>
+</ol>
+<p>El formato de la ultima prueba sigue al examen Specialist de Palantir: te dan un enunciado,
+construyes, y despues te lo modifican sin las herramientas de IA. Si pueden hacer el punto 4,
+aprendieron lo que este curso venia a ensenar.</p>
+
+<footer class="pie">
+  <p>Curso publicado con GitHub Pages. Los datos de ejemplo son ficticios:
+  empresas, RUT, correos y cartas fueron inventados para el ejercicio.</p>
+  <p>Fechas incompatibles entre fuentes son parte del ejercicio, no un error del material.</p>
+</footer>
+
+</main>
+<script src="curso.js"></script>
+</body>
+</html>
